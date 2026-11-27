@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#PBS -N signalp_gram_negative
+#PBS -N signalp_gram_both
 #PBS -l walltime=24:00:00
 #PBS -l select=1:ncpus=48:mem=124gb:ompthreads=48
 
@@ -51,7 +51,13 @@ echo "SIGNALP_HOME=$SIGNALP_HOME"
 echo "SIGNALP_BIN=$SIGNALP_BIN"
 echo "PBS_O_WORKDIR=${PBS_O_WORKDIR:-unset}"
 
-bash "$WORKFLOW_DIR/run_signalp.sh" \
-    "$PRESIGNALP_DIR/gut_unique_input.fasta" \
+# Run the same input once for Gram-negative and once for Gram-positive bacteria.
+SIGNALP_ORG="gram-" bash "$WORKFLOW_DIR/run_signalp.sh" \
+    "$PRESIGNALP_DIR/gut_input.fasta" \
     "$WORKFLOW_DIR/results" \
-    "gut_input"
+    "gut_input_gram_negative"
+
+SIGNALP_ORG="gram+" bash "$WORKFLOW_DIR/run_signalp.sh" \
+    "$PRESIGNALP_DIR/gut_input.fasta" \
+    "$WORKFLOW_DIR/results" \
+    "gut_input_gram_positive"
