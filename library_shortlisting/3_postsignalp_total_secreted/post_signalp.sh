@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=1:mem=5gb
+
 set -euo pipefail
+
+# Use the submission directory on PBS; when run locally, keep the current directory.
+cd "${PBS_O_WORKDIR:-.}"
 
 # Extract proteins classified as SP(Sec/SPI) by SignalP for Gram-positive
 # and Gram-negative predictions, using the union of both prediction sets.
@@ -18,7 +24,10 @@ GRAM_POSITIVE_IDS="$OUTPUT_DIR/gram_positive_array_input.txt"
 GRAM_NEGATIVE_IDS="$OUTPUT_DIR/gram_negative_array_input.txt"
 GRAM_POSITIVE_FASTA="$OUTPUT_DIR/gut_input_gram_positive_sp_aa.fasta"
 GRAM_NEGATIVE_FASTA="$OUTPUT_DIR/gut_input_gram_negative_sp_aa.fasta"
-TOTAL_SECRETED_FASTA="$OUTPUT_DIR/gut_input_total_secreted.fasta"
+GRAM_POSITIVE_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_gram_positive_unique_sp_prot_seq.fasta"
+GRAM_NEGATIVE_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_gram_negative_unique_sp_prot_seq.fasta"
+TOTAL_COMBINED_FASTA="$OUTPUT_DIR/gut_input_total_secreted_combined.fasta"
+TOTAL_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_total_secreted_unique.fasta"
 
 for file in "$GRAM_POSITIVE_SUMMARY" "$GRAM_NEGATIVE_SUMMARY" "$INPUT_FASTA"; do
     if [[ ! -f "$file" ]]; then
@@ -66,21 +75,59 @@ awk -v ids_file="$GRAM_NEGATIVE_IDS" '
     keep {print}
 ' "$INPUT_FASTA" > "$GRAM_NEGATIVE_FASTA"
 
-# Create the union of Gram-positive and Gram-negative secreted predictions.
-awk '
-    /^>/ {
-        id = $1
-        sub(/^>/, "", id)
-        if (seen[id]++) {
-            keep = 0
-        } else {
-            keep = 1
+# Remove duplicate amino-acid sequences within each prediction set while
+# retaining the FASTA header associated with the first occurrence.
+awk -v RS='>' -v FS='\n' '
+    NR > 1 {
+        header = $1
+        sequence = ""
+        for (i = 2; i <= NF; i++) {
+            sequence = sequence $i
+        }
+        if (!seen[sequence]++) {
+            print ">" header
+            print sequence
         }
     }
-    keep {print}
-' "$GRAM_POSITIVE_FASTA" "$GRAM_NEGATIVE_FASTA" > "$TOTAL_SECRETED_FASTA"
+' "$GRAM_POSITIVE_FASTA" > "$GRAM_POSITIVE_UNIQUE_FASTA"
+
+awk -v RS='>' -v FS='\n' '
+    NR > 1 {
+        header = $1
+        sequence = ""
+        for (i = 2; i <= NF; i++) {
+            sequence = sequence $i
+        }
+        if (!seen[sequence]++) {
+            print ">" header
+            print sequence
+        }
+    }
+' "$GRAM_NEGATIVE_FASTA" > "$GRAM_NEGATIVE_UNIQUE_FASTA"
+
+# Combine the within-set unique Gram-negative and Gram-positive FASTA files.
+cat "$GRAM_NEGATIVE_UNIQUE_FASTA" "$GRAM_POSITIVE_UNIQUE_FASTA" > "$TOTAL_COMBINED_FASTA"
+
+# Remove overlapping amino-acid sequences across both prediction sets.
+# Keep the FASTA header associated with the first occurrence.
+awk -v RS='>' -v FS='\n' '
+    NR > 1 {
+        header = $1
+        sequence = ""
+        for (i = 2; i <= NF; i++) {
+            sequence = sequence $i
+        }
+        if (!seen[sequence]++) {
+            print ">" header
+            print sequence
+        }
+    }
+' "$TOTAL_COMBINED_FASTA" > "$TOTAL_UNIQUE_FASTA"
 
 echo "Gram-positive secreted proteins: $(grep -c '^>' "$GRAM_POSITIVE_FASTA" || true)"
 echo "Gram-negative secreted proteins: $(grep -c '^>' "$GRAM_NEGATIVE_FASTA" || true)"
-echo "Total unique secreted proteins (union): $(grep -c '^>' "$TOTAL_SECRETED_FASTA" || true)"
+echo "Gram-positive unique sequences: $(grep -c '^>' "$GRAM_POSITIVE_UNIQUE_FASTA" || true)"
+echo "Gram-negative unique sequences: $(grep -c '^>' "$GRAM_NEGATIVE_UNIQUE_FASTA" || true)"
+echo "Combined unique records before overlap removal: $(grep -c '^>' "$TOTAL_COMBINED_FASTA" || true)"
+echo "Total unique sequences after overlap removal: $(grep -c '^>' "$TOTAL_UNIQUE_FASTA" || true)"
 echo "Outputs written to: $OUTPUT_DIR"
