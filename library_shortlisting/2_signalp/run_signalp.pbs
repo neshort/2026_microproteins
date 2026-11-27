@@ -5,28 +5,48 @@
 
 set -euo pipefail
 
-# This PBS file assumes it is stored in:
-#   library_shortlisting/2_signalp/run_signalp.pbs
-# and that the workflow has this structure:
-#   1_presignalp/
-#   2_signalp/run_signalp.sh
-#   2_signalp/run_signalp.pbs
-#   2_signalp/results/
+# This PBS file is stored in:
+#   ~/2026_microproteins/library_shortlisting/2_signalp/run_signalp.pbs
+#
+# Expected HPC layout:
+#   ~/2026_microproteins/
+
 
 WORKFLOW_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PRESIGNALP_DIR="$(cd "$WORKFLOW_DIR/../1_presignalp" && pwd)"
 
-# Set this on the HPC system, or edit it for your installation.
-export SIGNALP_HOME="${SIGNALP_HOME:-$HOME/signalp/signalp-5.0b}"
-export PATH="$SIGNALP_HOME/bin:$PATH"
-export LD_LIBRARY_PATH="$SIGNALP_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export SIGNALP_BIN="${SIGNALP_BIN:-signalp}"
-
-if [[ ! -x "$SIGNALP_HOME/bin/signalp" ]] && ! command -v "$SIGNALP_BIN" >/dev/null 2>&1; then
-    echo "Error: SignalP 5.0 was not found." >&2
-    echo "Set SIGNALP_HOME or SIGNALP_BIN to your installation." >&2
+# Pass the SignalP installation directory when submitting the job, e.g.:
+#   qsub -v SIGNALP_HOME=/path/to/signalp-5.0b run_signalp.pbs
+if [[ -z "${SIGNALP_HOME:-}" ]]; then
+    echo "Error: SIGNALP_HOME was not provided." >&2
+    echo "Submit with: qsub -v SIGNALP_HOME=/path/to/signalp-5.0b run_signalp.pbs" >&2
     exit 1
 fi
+
+# SignalP must be invoked by name so it can locate its bundled assets.
+export SIGNALP_BIN="${SIGNALP_BIN:-signalp}"
+export PATH="$SIGNALP_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$SIGNALP_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+if ! command -v "$SIGNALP_BIN" >/dev/null 2>&1; then
+    echo "Error: SignalP executable not found on PATH:" >&2
+    echo "  $SIGNALP_BIN" >&2
+    echo "Set SIGNALP_HOME to the SignalP installation directory." >&2
+    exit 1
+fi
+
+if [[ ! -d "$SIGNALP_HOME/lib" ]]; then
+    echo "Error: SignalP library directory not found:" >&2
+    echo "  $SIGNALP_HOME/lib" >&2
+    exit 1
+fi
+
+# Useful diagnostics in the PBS output file.
+echo "HOSTNAME=$HOSTNAME"
+echo "SIGNALP_HOME=$SIGNALP_HOME"
+echo "SIGNALP_BIN=$SIGNALP_BIN"
+echo "PBS_O_WORKDIR=${PBS_O_WORKDIR:-unset}"
+"$SIGNALP_BIN" -h >/dev/null
 
 bash "$WORKFLOW_DIR/run_signalp.sh" \
     "$PRESIGNALP_DIR/gut_unique_input.fasta" \
