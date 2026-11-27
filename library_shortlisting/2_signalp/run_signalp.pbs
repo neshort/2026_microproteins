@@ -10,9 +10,13 @@ set -euo pipefail
 #
 # Expected HPC layout:
 #   ~/2026_microproteins/
+#   ~/signalp-5.0b/bin/signalp
+#   ~/signalp-5.0b/lib/
 
-
-WORKFLOW_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# PBS runs a copied job script from /var/spool/pbs, so BASH_SOURCE[0]
+# is not the workflow directory. Submit this job from 2_signalp and use
+# PBS_O_WORKDIR to locate the scripts and input files.
+WORKFLOW_DIR="${PBS_O_WORKDIR:?PBS_O_WORKDIR is not set; submit from 2_signalp}"
 PRESIGNALP_DIR="$(cd "$WORKFLOW_DIR/../1_presignalp" && pwd)"
 
 # Pass the SignalP installation directory when submitting the job, e.g.:
@@ -46,9 +50,8 @@ echo "HOSTNAME=$HOSTNAME"
 echo "SIGNALP_HOME=$SIGNALP_HOME"
 echo "SIGNALP_BIN=$SIGNALP_BIN"
 echo "PBS_O_WORKDIR=${PBS_O_WORKDIR:-unset}"
-"$SIGNALP_BIN" -h >/dev/null
 
 bash "$WORKFLOW_DIR/run_signalp.sh" \
     "$PRESIGNALP_DIR/gut_unique_input.fasta" \
     "$WORKFLOW_DIR/results" \
-    "210414_gut_gramn2"
+    "gut_input"
