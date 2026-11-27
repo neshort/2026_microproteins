@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#PBS -N signalp_gram_negative
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=48:mem=124gb:ompthreads=48
+
+set -euo pipefail
+
+# This PBS file assumes it is stored in:
+#   library_shortlisting/2_signalp/run_signalp.pbs
+# and that the workflow has this structure:
+#   1_presignalp/
+#   2_signalp/run_signalp.sh
+#   2_signalp/run_signalp.pbs
+#   2_signalp/results/
+
+WORKFLOW_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PRESIGNALP_DIR="$(cd "$WORKFLOW_DIR/../1_presignalp" && pwd)"
+
+# Set this on the HPC system, or edit it for your installation.
+export SIGNALP_HOME="${SIGNALP_HOME:-$HOME/signalp/signalp-5.0b}"
+export PATH="$SIGNALP_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$SIGNALP_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SIGNALP_BIN="${SIGNALP_BIN:-signalp}"
+
+if [[ ! -x "$SIGNALP_HOME/bin/signalp" ]] && ! command -v "$SIGNALP_BIN" >/dev/null 2>&1; then
+    echo "Error: SignalP 5.0 was not found." >&2
+    echo "Set SIGNALP_HOME or SIGNALP_BIN to your installation." >&2
+    exit 1
+fi
+
+bash "$WORKFLOW_DIR/run_signalp.sh" \
+    "$PRESIGNALP_DIR/gut_unique_input.fasta" \
+    "$WORKFLOW_DIR/results" \
+    "210414_gut_gramn2"
