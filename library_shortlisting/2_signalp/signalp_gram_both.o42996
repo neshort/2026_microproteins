@@ -1,0 +1,22 @@
+HOSTNAME=cx3-3-18
+SIGNALP_HOME=/rds/general/user/nes115/home/signalp-5.0b
+SIGNALP_BIN=signalp
+PBS_O_WORKDIR=/rds/general/user/nes115/home/github_2026_microproteins/2026_microproteins/library_shortlisting/2_signalp
+SignalP-5.0. Starting fasta file reading...
+Total proteins read: 165510.
+Organism: gram-.
+Starting protein prediction...
+Temporary directory: /var/tmp/pbs.42996.pbs-8/signalp5.283178620
+Protein prediction done!
+Generating output files...
+Completed.
+SignalP analysis complete. Outputs written to: /rds/general/user/nes115/home/github_2026_microproteins/2026_microproteins/library_shortlisting/2_signalp/results
+SignalP-5.0. Starting fasta file reading...
+Total proteins read: 165510.
+Organism: gram+.
+Starting protein prediction...
+Temporary directory: /var/tmp/pbs.42996.pbs-8/signalp5.186120108
+Protein prediction done!
+Generating output files...
+Completed.
+SignalP analysis complete. Outputs written to: /rds/general/user/nes115/home/github_2026_microproteins/2026_microproteins/library_shortlisting/2_signalp/results
