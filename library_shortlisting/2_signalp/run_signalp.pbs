@@ -7,14 +7,8 @@ set -euo pipefail
 
 # This PBS file is stored in:
 #   ~/2026_microproteins/library_shortlisting/2_signalp/run_signalp.pbs
-#
-# Expected HPC layout:
-#   ~/2026_microproteins/
-#   ~/signalp-5.0b/bin/signalp
-#   ~/signalp-5.0b/lib/
 
-# PBS runs a copied job script from /var/spool/pbs, so BASH_SOURCE[0]
-# is not the workflow directory. Submit this job from 2_signalp and use
+# Submit this job from 2_signalp and use
 # PBS_O_WORKDIR to locate the scripts and input files.
 WORKFLOW_DIR="${PBS_O_WORKDIR:?PBS_O_WORKDIR is not set; submit from 2_signalp}"
 PRESIGNALP_DIR="$(cd "$WORKFLOW_DIR/../1_presignalp" && pwd)"
