@@ -73,3 +73,6 @@ gut_input_gram_positive_mature.fasta
 gut_input_gram_positive_summary.signalp5
 > + signalp output for 165,510 smORFs (gram positive settings)
 
+## Next step:
+Select for smORFs annotated as secreted (category SP(Sec/SPI)) in Gram positive and Gram negative bacteria. Remove
+redundant sequences, and identify DNA sequences encoding the resulting unique non-redundant shortlist.

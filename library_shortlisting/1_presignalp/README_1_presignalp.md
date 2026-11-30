@@ -33,4 +33,4 @@ gut_unique_seq.fasta
 identifier as in gut_unique_input.fasta (but without the remainder of the header info)
 
 ## Next step:
-Submit gut_unique_seq.fasta to SignalP 5.0 for secretion status prediction
+Submit gut_unique_seq.fasta to SignalP 5.0 for secretion status prediction.
