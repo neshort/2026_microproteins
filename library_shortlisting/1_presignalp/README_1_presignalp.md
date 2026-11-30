@@ -1,8 +1,12 @@
-Explanation of script:
+### Purpose of script:
+Assign a unique header to all smORF sequences derived from 'Stool' samples in the Sberro, 
+Cell, 2019 smORF dataset.
+
+### How to run:
 Set your working directory to the one containing this README file, and run pre_signalp.sh
 from the command line as follows: ./pre_signalp.sh
 
-Explanation of input & output files:
+### Explanation of input & output files:
 
 Small_proteins_prot_play.txt
 > 467,538 protein sequences
