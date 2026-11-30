@@ -33,15 +33,15 @@ gut_unique_input.fasta
 each with a unique identifier in the form 'Seq#' in the header
 
 gut_input_gram_negative_mature.fasta
-> + 18,341 protein sequences, mature (truncated) form<br>
-> + mature sequences of smORFs predicted to be secreted in gram negative bacteria
+> + 18,341 protein sequences
+> + mature form of smORFs predicted to be secreted in gram negative bacteria
 
 gut_input_gram_negative_summary.signalp5
 > + signalp output for 165,510 smORFs (gram negative settings)
 
 gut_input_gram_positive_mature.fasta
-> + 31,127 protein sequences mature (truncated) form
-> + mature sequences of smORFS predicted to be secreted in gram positive bacteria
+> + 31,127 protein sequences
+> + mature for of smORFS predicted to be secreted in gram positive bacteria
 
 gut_input_gram_positive_summary.signalp5
 > + signalp output for 165,510 smORFs (gram positive settings)
