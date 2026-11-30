@@ -1,5 +1,5 @@
 ## Purpose of script:
-Of the 165,510 gut-derived smORFs from **Sberro, Cell, 2019** ,
+Of the 165,510 gut-derived smORFs from **Sberro, Cell, 2019**,
 extract those classified as SP(Sec/SPI) by SignalP for Gram-positive 
 and Gram-negative predictions, using the union of both prediction sets.
 

@@ -14,22 +14,26 @@ cd "${PBS_O_WORKDIR:-.}"
 RESULTS_DIR="../2_signalp/results"
 INPUT_FASTA="../1_presignalp/gut_unique_input.fasta"
 DNA_INPUT_FASTA="isolated_gut_DNA_ID.fasta"
-OUTPUT_DIR="."
+OUTPUT_DIR="./results"
 
-GRAM_POSITIVE_SUMMARY="$RESULTS_DIR/gut_input_gram_positive_summary.signalp5"
-GRAM_NEGATIVE_SUMMARY="$RESULTS_DIR/gut_input_gram_negative_summary.signalp5"
+GRAM_POSITIVE_SUMMARY="$RESULTS_DIR/signalp_output_gram_positive_summary.signalp5"
+GRAM_NEGATIVE_SUMMARY="$RESULTS_DIR/signalp_output_gram_negative_summary.signalp5"
 
-GRAM_POSITIVE_SP="$OUTPUT_DIR/gut_input_gram_positive_sp.signalp5"
-GRAM_NEGATIVE_SP="$OUTPUT_DIR/gut_input_gram_negative_sp.signalp5"
+GRAM_POSITIVE_SP="$OUTPUT_DIR/gram_positive_sp.signalp5"
+GRAM_NEGATIVE_SP="$OUTPUT_DIR/gram_negative_sp.signalp5"
+
 GRAM_POSITIVE_IDS="$OUTPUT_DIR/gram_positive_array_input.txt"
 GRAM_NEGATIVE_IDS="$OUTPUT_DIR/gram_negative_array_input.txt"
-GRAM_POSITIVE_FASTA="$OUTPUT_DIR/gut_input_gram_positive_sp_aa.fasta"
-GRAM_NEGATIVE_FASTA="$OUTPUT_DIR/gut_input_gram_negative_sp_aa.fasta"
-GRAM_POSITIVE_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_gram_positive_unique_sp_prot_seq.fasta"
-GRAM_NEGATIVE_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_gram_negative_unique_sp_prot_seq.fasta"
-TOTAL_COMBINED_FASTA="$OUTPUT_DIR/gut_input_total_secreted_combined.fasta"
-TOTAL_UNIQUE_FASTA="$OUTPUT_DIR/gut_input_total_secreted_unique.fasta"
-TOTAL_UNIQUE_DNA_FASTA="$OUTPUT_DIR/gut_input_total_secreted_unique_dna.fasta"
+
+GRAM_POSITIVE_FASTA="$OUTPUT_DIR/gram_positive_sp_aa.fasta"
+GRAM_NEGATIVE_FASTA="$OUTPUT_DIR/gram_negative_sp_aa.fasta"
+
+GRAM_POSITIVE_UNIQUE_FASTA="$OUTPUT_DIR/gram_positive_unique_sp_prot_seq.fasta"
+GRAM_NEGATIVE_UNIQUE_FASTA="$OUTPUT_DIR/gram_negative_unique_sp_prot_seq.fasta"
+
+TOTAL_COMBINED_FASTA="$OUTPUT_DIR/total_secreted_combined.fasta"
+TOTAL_UNIQUE_FASTA="$OUTPUT_DIR/total_secreted_unique.fasta"
+TOTAL_UNIQUE_DNA_FASTA="$OUTPUT_DIR/total_secreted_unique_dna.fasta"
 
 for file in "$GRAM_POSITIVE_SUMMARY" "$GRAM_NEGATIVE_SUMMARY" "$INPUT_FASTA" "$DNA_INPUT_FASTA"; do
     if [[ ! -f "$file" ]]; then
