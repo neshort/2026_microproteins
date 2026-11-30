@@ -1,3 +1,19 @@
+### Purpose of script:
+Use SignalP 5.0 to predict secretion status of the 165,510 gut-derived smORFs from 
+Sberro, Cell, 2019 smORF dataset.
+
+### How to run:
+To run run_signalp.sh, you need to be able to run SignalP 5.0. SignalP can be downloaded from:
+> https://services.healthtech.dtu.dk/services/SignalP-5.0/
+
+Follow the installation instructions in the downloaded files.
+
+Once you've installed SignalP 5.0 and successfully tested the signalp command, 
+set your working directory to the one containing this README file, and run run_signal.sh
+using an HPC wrapper (e.g. run_signal.pbs provided as an example).
+
+### Explanation of input & output files:
+
 # SignalP 5.0 workflow
 
 Recommended structure:
