@@ -1,6 +1,6 @@
 ## Purpose of script:
-Assign a unique header to all smORF sequences derived from 'Stool' samples in the Sberro, 
-Cell, 2019 smORF dataset.
+Assign a unique header to all smORF sequences derived from 'Stool' samples in the **Sberro et al, 
+Cell**, 2019 smORF dataset.
 
 ## How to run:
 Set your working directory to the one containing this README file, and run pre_signalp.sh
