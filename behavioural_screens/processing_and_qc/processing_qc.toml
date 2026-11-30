@@ -1,0 +1,82 @@
+# Configuration for process_and_qc.py
+#
+# Paths can be absolute or repository-relative.
+# Repository-relative means relative to the Git repository root.
+
+[defaults]
+features_pattern = "features_summary_tierpsy_plate_*.csv"
+filenames_pattern = "filenames_summary_tierpsy_plate_*.csv"
+metadata_file = "wells_updated_metadata.csv"
+
+# QC thresholds for the processing step
+min_nskel_per_video = 100
+max_missing_sample_frac = 0.4
+max_missing_feature_frac = 0.2
+
+# Merge defaults
+annotation_filename = "well_annotation_counts.csv"
+replicate_filename = "replicate_counts.csv"
+annotation_output = "merged_well_annotations.csv"
+replicate_output = "merged_rep_counts.csv"
+merge_log_filename = "merge_behavioural_screen_counts_log.txt"
+
+# Camera QC defaults
+camera_feature = "width_midbody_norm_10th_bluelight"
+camera_thresholds = [2, 3]
+camera_qc_output_dir = "behavioural_screens/analysed_data/camera_qc"
+camera_qc_log_filename = "camera_qc_log.txt"
+
+# Input files expected in each analysed_data/<SCREEN>/ directory
+camera_data_filename = "data.pkl"
+camera_meta_filename = "meta2.csv"
+camera_feat_filename = "feat2.csv"
+
+# Camera QC export options
+save_clean_meta_feat = true
+save_problem_subset_csv = true
+problem_subset_columns = [
+  "camera_serial",
+  "well_code",
+  "well_name",
+  "imgstore_name_prestim",
+  "imgstore_name_bluelight",
+  "imgstore_name_poststim",
+  "imaging_plate_id",
+  "source_plate_id",
+]
+
+# Optional per-screen path overrides.
+# If omitted, defaults are:
+#   aux_root     = behavioural_screens/raw_data/<SCREEN>/AuxiliaryFiles
+#   results_root = behavioural_screens/raw_data/<SCREEN>/Results
+#   output_root  = behavioural_screens/analysed_data/<SCREEN>
+
+[screens.BE001]
+# aux_root = "behavioural_screens/raw_data/BE001/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE001/Results"
+# output_root = "behavioural_screens/analysed_data/BE001"
+
+[screens.BE002]
+# aux_root = "behavioural_screens/raw_data/BE002/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE002/Results"
+# output_root = "behavioural_screens/analysed_data/BE002"
+
+[screens.BE004]
+# aux_root = "behavioural_screens/raw_data/BE004/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE004/Results"
+# output_root = "behavioural_screens/analysed_data/BE004"
+
+[screens.BE007]
+# aux_root = "behavioural_screens/raw_data/BE007/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE007/Results"
+# output_root = "behavioural_screens/analysed_data/BE007"
+
+[screens.BE008]
+# aux_root = "behavioural_screens/raw_data/BE008/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE008/Results"
+# output_root = "behavioural_screens/analysed_data/BE008"
+
+[screens.BE008_split]
+# aux_root = "behavioural_screens/raw_data/BE008_split/AuxiliaryFiles"
+# results_root = "behavioural_screens/raw_data/BE008_split/Results"
+# output_root = "behavioural_screens/analysed_data/BE008_split"
