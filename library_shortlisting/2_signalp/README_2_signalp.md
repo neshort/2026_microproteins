@@ -28,12 +28,12 @@ library_shortlisting/
 ```
 
 gut_unique_input.fasta
-> 165,510 protein sequences
+> 165,510 protein sequences<br>
 > all sequences from Small_proteins_prot_play that contain 'Stool' as sample origin, 
 each with a unique identifier in the form 'Seq#' in the header
 
 gut_input_gram_negative_mature.fasta
-> 18,341 protein sequences, mature (truncated) form
+> 18,341 protein sequences, mature (truncated) form<br>
 > mature sequences of smORFs predicted to be secreted in gram negative bacteria
 
 gut_input_gram_negative_summary.signalp5
