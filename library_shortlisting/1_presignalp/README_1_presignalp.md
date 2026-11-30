@@ -32,5 +32,5 @@ gut_unique_seq.fasta
 > + identical to gut_seq.fasta, but each sequence has been given the same unique
 identifier as in gut_unique_input.fasta (but without the remainder of the header info)
 
-Next step:
-> gut_unique_seq.fasta is submitted to signalp for secretion status prediction
+## Next step:
+> Submit gut_unique_seq.fasta to SignalP 5.0 for secretion status prediction
