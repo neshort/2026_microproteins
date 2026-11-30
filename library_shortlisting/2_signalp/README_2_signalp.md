@@ -16,14 +16,14 @@ using an HPC wrapper (e.g. run_signal.pbs provided as an example).
 
 # SignalP 5.0 workflow
 
-Recommended structure:
+Overview of file structure:
 
 ```text
 library_shortlisting/
 ├── 1_presignalp/
 │   └── gut_unique_input.fasta
 └── 2_signalp/
-    ├── README.md
+    ├── README_2_signalp.md
     ├── run_signalp.pbs
     ├── run_signalp.sh
     └── results/
