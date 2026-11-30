@@ -14,7 +14,7 @@ using an HPC wrapper (e.g. run_signal.pbs provided as an example).
 
 ## Explanation of input & output files:
 
-Overview of file structure:
+#### Overview of file structure:
 
 ```text
 library_shortlisting/
@@ -26,6 +26,12 @@ library_shortlisting/
     ├── run_signalp.sh
     └── results/
 ```
+
+gut_unique_input.fasta
+> 165,510 protein sequences
+> all sequences from Small_proteins_prot_play that contain 'Stool' as sample origin,
+ each with a unique identifier in the form 'Seq#' in the header
+
 
 ## Run on the HPC
 
