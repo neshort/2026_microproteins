@@ -28,8 +28,8 @@ library_shortlisting/
 ```
 
 gut_unique_input.fasta
-> 165,510 protein sequences<br>
-> all sequences from Small_proteins_prot_play that contain 'Stool' as sample origin, 
+> + 165,510 protein sequences
+> + all sequences from Small_proteins_prot_play that contain 'Stool' as sample origin, 
 each with a unique identifier in the form 'Seq#' in the header
 
 gut_input_gram_negative_mature.fasta
