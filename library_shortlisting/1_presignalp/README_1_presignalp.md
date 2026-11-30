@@ -4,7 +4,11 @@ Cell, 2019 smORF dataset.
 
 ### How to run:
 Set your working directory to the one containing this README file, and run pre_signalp.sh
-from the command line as follows: ./pre_signalp.sh
+from the command line as follows: 
+
+```bash
+./pre_signalp.sh
+```
 
 ### Explanation of input & output files:
 
