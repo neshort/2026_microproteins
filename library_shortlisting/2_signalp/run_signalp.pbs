@@ -50,11 +50,11 @@ echo "PBS_O_WORKDIR=${PBS_O_WORKDIR:-unset}"
 SIGNALP_ORG="gram-" bash "$WORKFLOW_DIR/run_signalp.sh" \
     "$PRESIGNALP_DIR/gut_unique_input.fasta" \
     "$WORKFLOW_DIR/results" \
-    "gut_input_gram_negative" \
+    "signalp_output_gram_negative" \
     -mature
 
 SIGNALP_ORG="gram+" bash "$WORKFLOW_DIR/run_signalp.sh" \
     "$PRESIGNALP_DIR/gut_unique_input.fasta" \
     "$WORKFLOW_DIR/results" \
-    "gut_input_gram_positive" \
+    "signalp_output_gram_positive" \
     -mature

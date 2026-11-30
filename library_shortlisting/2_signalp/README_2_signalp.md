@@ -27,7 +27,7 @@ The PBS file contains the cluster-specific settings and calls `run_signalp.sh`. 
 bash run_signalp.sh \
     ../1_presignalp/gut_unique_input.fasta \
     results \
-    gut_input_gram
+    signalp_output_gram
 ```
 
 The default workflow uses:
