@@ -3,7 +3,7 @@ Use SignalP 5.0 to predict secretion status of the 165,510 gut-derived smORFs fr
 Sberro, Cell, 2019 smORF dataset.
 
 ## How to run:
-To run run_signalp.sh, you need to be able to run SignalP 5.0. SignalP can be downloaded from:
+To run run_signalp.sh, you need to be able to run SignalP 5.0, which can be downloaded from:
 > https://services.healthtech.dtu.dk/services/SignalP-5.0/
 
 Follow the installation instructions in the downloaded files.
