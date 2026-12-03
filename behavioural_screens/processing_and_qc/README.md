@@ -208,7 +208,8 @@ The default camera-QC feature is:
 width_midbody_norm_10th_bluelight
 ```
 
-The default robust z-score thresholds are `2` and `3`.
+The default camera-QC thresholds are `2` and `3` standard-deviation units. They are calculated from the median absolute deviation, scaled to be comparable
+to a standard deviation, and identify cameras whose per-camera median feature lies more than the selected threshold from the overall median.
 
 Example outputs include:
 
