@@ -1,38 +1,40 @@
 #!/usr/bin/env python3
 """Process Tierpsy behavioural-screen data and run QC summaries.
 
-This consolidates multiple steps into one script:
-1) Per-screen processing/QC (features + metadata preprocessing)
-2) Cross-screen merge of annotation percentages and replicate counts
-3) Faulty-camera detection and clean/problem dataset export
+This script performs:
+1) Per-screen processing/QC of Tierpsy features and metadata.
+2) Cross-screen merging of annotation percentages and replicate counts.
+3) Faulty-camera detection and clean/problem dataset export.
 
-Expected layout (default):
+Expected layout:
 
-    <repo>/
-    └── behavioural_screens/
-        ├── scripts/
-        │   └── 2_processing_and_qc/
-        │       ├── process_and_qc.py
-        │       └── processing_qc.toml
-        ├── raw_data/
-        │   └── <SCREEN>/
-        │       ├── AuxiliaryFiles/
-        │       └── Results/
-        └── analysed_data/
+    <behavioural_screen>/
+    ├── raw_data/
+    │   └── <SCREEN>/
+    │       ├── features.*.csv
+    │       ├── filenames.*.csv
+    │       └── wells_updated_metadata.csv
+    └── analysed_data/
+        └── 1_processing_and_qc/
+            └── <SCREEN>/
 
 Examples:
 
-    # Process two screens
-    python process_and_qc.py process --screens BE001 BE002
+    python process_and_qc.py \
+        --behavioural-screen-root /path/to/behavioural_screen \
+        process --screens screen1
 
-    # Merge QC outputs for two screens
-    python process_and_qc.py merge --screens BE001 BE002
+    python process_and_qc.py \
+        --behavioural-screen-root /path/to/behavioural_screen \
+        merge --screens screen1 screen2
 
-    # Find faulty cameras and export clean/problem datasets
-    python process_and_qc.py camera-qc --screens BE001 BE002 BE004 BE007
+    python process_and_qc.py \
+        --behavioural-screen-root /path/to/behavioural_screen \
+        camera-qc --screens screen1 screen2
 
-    # Process then merge in one run
-    python process_and_qc.py all --screens BE001 BE002
+    python process_and_qc.py \
+        --behavioural-screen-root /path/to/behavioural_screen \
+        all --screens screen1 screen2
 """
 
 from __future__ import annotations
@@ -52,17 +54,6 @@ from tierpsytools.read_data.hydra_metadata import (
     read_hydra_metadata,
 )
 
-try:
-    import tomllib  # Python 3.11+
-except ModuleNotFoundError:
-    try:
-        import tomli as tomllib  # Python <= 3.10
-    except ModuleNotFoundError as exc:
-        raise SystemExit(
-            "TOML support is unavailable. Install it with:\n"
-            "  python -m pip install tomli"
-        ) from exc
-
 
 DEFAULT_FEATURES_PATTERN = "features_summary_tierpsy_plate_*.csv"
 DEFAULT_FILENAMES_PATTERN = "filenames_summary_tierpsy_plate_*.csv"
@@ -80,7 +71,7 @@ DEFAULT_MAX_MISSING_FEATURE_FRAC = 0.2
 
 DEFAULT_CAMERA_FEATURE = "width_midbody_norm_10th_bluelight"
 DEFAULT_CAMERA_THRESHOLDS = [2.0, 3.0]
-DEFAULT_CAMERA_QC_DIR = "analysed_data/1_processing_and_qc"
+DEFAULT_CAMERA_QC_DIRNAME = "camera_qc"
 DEFAULT_CAMERA_QC_LOG_FILENAME = "camera_qc_log.txt"
 DEFAULT_INPUT_DATA_FILENAME = "data.pkl"
 DEFAULT_INPUT_META_FILENAME = "meta2.csv"
@@ -113,11 +104,10 @@ WELL_LABELS = {
 SCRIPT_DIR = Path(__file__).resolve().parent
 BEHAVIOURAL_SCREENS_ROOT_DEFAULT = SCRIPT_DIR.parents[1]
 REPO_ROOT_DEFAULT = SCRIPT_DIR.parents[2]
-DEFAULT_CONFIG = SCRIPT_DIR / "processing_qc.toml"
 
 
 class Tee:
-    """Write output to terminal and log file simultaneously."""
+    """Write output to the terminal and a log file simultaneously."""
 
     def __init__(self, *streams):
         self.streams = streams
@@ -133,7 +123,10 @@ class Tee:
             stream.flush()
 
     def isatty(self):
-        return any(getattr(stream, "isatty", lambda: False)() for stream in self.streams)
+        return any(
+            getattr(stream, "isatty", lambda: False)()
+            for stream in self.streams
+        )
 
 
 @dataclass(frozen=True)
@@ -147,28 +140,31 @@ class ScreenPaths:
 def parse_args():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--config",
-        type=Path,
-        default=DEFAULT_CONFIG,
-        help="TOML config file (default: next to this script).",
-    )
-    parser.add_argument(
+        "--behavioural-screen-root",
         "--behavioural-screens-root",
+        "--behavioural_screen_root",
+        "--behavioural_screens_root",
         dest="behavioural_screens_root",
         type=Path,
         default=None,
         help=(
-            "Root directory containing raw_data and analysed_data. "
-            "Relative paths are resolved from the repository root."
+            "Root directory containing raw_data and analysed_data, "
+            "for example /path/to/behavioural_screen."
         ),
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    process_parser = subparsers.add_parser("process", help="Process one or more screens.")
+    process_parser = subparsers.add_parser(
+        "process",
+        help="Process one or more screens.",
+    )
     add_process_args(process_parser)
 
-    merge_parser = subparsers.add_parser("merge", help="Merge QC summaries across screens.")
+    merge_parser = subparsers.add_parser(
+        "merge",
+        help="Merge QC summaries across screens.",
+    )
     add_merge_args(merge_parser, include_screens=True)
 
     camera_parser = subparsers.add_parser(
@@ -178,7 +174,8 @@ def parse_args():
     add_camera_qc_args(camera_parser)
 
     all_parser = subparsers.add_parser(
-        "all", help="Run processing first, then merge QC summaries."
+        "all",
+        help="Run processing first, then merge QC summaries.",
     )
     add_process_args(all_parser)
     add_merge_args(all_parser, include_screens=False)
@@ -191,22 +188,22 @@ def add_process_args(parser):
         "--screens",
         nargs="+",
         required=True,
-        help="Screens to process, e.g. BE001 BE002.",
+        help="Screens to process, e.g. screen1 screen2.",
     )
     parser.add_argument(
         "--features-pattern",
         default=None,
-        help="Override features CSV glob pattern.",
+        help=f"Features CSV glob pattern (default: {DEFAULT_FEATURES_PATTERN}).",
     )
     parser.add_argument(
         "--filenames-pattern",
         default=None,
-        help="Override filenames CSV glob pattern.",
+        help=f"Filenames CSV glob pattern (default: {DEFAULT_FILENAMES_PATTERN}).",
     )
     parser.add_argument(
         "--metadata-file",
         default=None,
-        help="Override metadata filename inside AuxiliaryFiles.",
+        help=f"Metadata filename (default: {DEFAULT_METADATA_FILE}).",
     )
     parser.add_argument(
         "--min-nskel-per-video",
@@ -234,27 +231,27 @@ def add_merge_args(parser, include_screens: bool):
             "--screens",
             nargs="+",
             required=True,
-            help="Screens to merge, e.g. BE001 BE002.",
+            help="Screens to merge, e.g. screen1 screen2.",
         )
     parser.add_argument(
         "--annotation-filename",
         default=None,
-        help="Well-annotation filename within each analysed_data/<SCREEN> directory.",
+        help="Well-annotation filename within each processed screen directory.",
     )
     parser.add_argument(
         "--replicate-filename",
         default=None,
-        help="Replicate-count filename within each analysed_data/<SCREEN> directory.",
+        help="Replicate-count filename within each processed screen directory.",
     )
     parser.add_argument(
         "--annotation-output",
         default=None,
-        help="Merged annotation output filename in analysed_data.",
+        help="Merged annotation output filename.",
     )
     parser.add_argument(
         "--replicate-output",
         default=None,
-        help="Merged replicate output filename in analysed_data.",
+        help="Merged replicate output filename.",
     )
 
 
@@ -263,12 +260,12 @@ def add_camera_qc_args(parser):
         "--screens",
         nargs="+",
         required=True,
-        help="Screens for camera QC, e.g. BE001 BE002 BE004 BE007.",
+        help="Screens for camera QC, e.g. screen1 screen2.",
     )
     parser.add_argument(
         "--feature",
         default=None,
-        help="Feature used to detect faulty cameras.",
+        help=f"Feature used to detect faulty cameras (default: {DEFAULT_CAMERA_FEATURE}).",
     )
     parser.add_argument(
         "--thresholds",
@@ -278,31 +275,25 @@ def add_camera_qc_args(parser):
         help="Z-score thresholds, e.g. 2 3.",
     )
     parser.add_argument(
-        "--camera-qc-output-dir",
-        type=Path,
-        default=None,
-        help="Output directory for camera QC exports (repo-relative or absolute).",
-    )
-    parser.add_argument(
         "--data-filename",
         default=None,
-        help="Input filename in analysed_data/<SCREEN> for combined data pickle.",
+        help=f"Input data filename (default: {DEFAULT_INPUT_DATA_FILENAME}).",
     )
     parser.add_argument(
         "--meta-filename",
         default=None,
-        help="Input filename in analysed_data/<SCREEN> for metadata CSV.",
+        help=f"Input metadata filename (default: {DEFAULT_INPUT_META_FILENAME}).",
     )
     parser.add_argument(
         "--feat-filename",
         default=None,
-        help="Input filename in analysed_data/<SCREEN> for features CSV.",
+        help=f"Input feature filename (default: {DEFAULT_INPUT_FEAT_FILENAME}).",
     )
 
 
-def resolve_repo_path(path: Path, repo_root: Path) -> Path:
+def resolve_path(path: Path, base: Path) -> Path:
     path = path.expanduser()
-    return path if path.is_absolute() else repo_root / path
+    return path if path.is_absolute() else base / path
 
 
 def resolve_roots(args):
@@ -310,122 +301,80 @@ def resolve_roots(args):
     if args.behavioural_screens_root is None:
         behavioural_root = BEHAVIOURAL_SCREENS_ROOT_DEFAULT.resolve()
     else:
-        behavioural_root = resolve_repo_path(args.behavioural_screens_root, repo_root).resolve()
+        behavioural_root = resolve_path(
+            args.behavioural_screens_root,
+            repo_root,
+        ).resolve()
     return repo_root, behavioural_root
-
-
-def load_config(config_path: Path):
-    try:
-        with config_path.open("rb") as fh:
-            return tomllib.load(fh)
-    except FileNotFoundError:
-        return {}
-    except tomllib.TOMLDecodeError as error:
-        raise SystemExit(f"Invalid TOML in {config_path}: {error}")
 
 
 def normalize_screens(screens):
     ordered_unique = []
     seen = set()
+
     for screen in screens:
         screen = str(screen).strip()
+        if not screen:
+            continue
+
         key = screen.casefold()
         if key not in seen:
             ordered_unique.append(screen)
             seen.add(key)
+
+    if not ordered_unique:
+        raise ValueError("At least one non-empty screen name is required.")
+
     return ordered_unique
 
 
-def _defaults_from_config(config):
-    section = config.get("defaults", {})
-    return {
-        "features_pattern": section.get("features_pattern", DEFAULT_FEATURES_PATTERN),
-        "filenames_pattern": section.get("filenames_pattern", DEFAULT_FILENAMES_PATTERN),
-        "metadata_file": section.get("metadata_file", DEFAULT_METADATA_FILE),
-        "annotation_filename": section.get("annotation_filename", DEFAULT_ANNOTATION_FILENAME),
-        "replicate_filename": section.get("replicate_filename", DEFAULT_REPLICATE_FILENAME),
-        "annotation_output": section.get("annotation_output", DEFAULT_ANNOTATION_OUTPUT),
-        "replicate_output": section.get("replicate_output", DEFAULT_REPLICATE_OUTPUT),
-        "merge_log_filename": section.get("merge_log_filename", DEFAULT_MERGE_LOG_FILENAME),
-        "min_nskel_per_video": int(section.get("min_nskel_per_video", DEFAULT_MIN_NSKEL_PER_VIDEO)),
-        "max_missing_sample_frac": float(section.get("max_missing_sample_frac", DEFAULT_MAX_MISSING_SAMPLE_FRAC)),
-        "max_missing_feature_frac": float(section.get("max_missing_feature_frac", DEFAULT_MAX_MISSING_FEATURE_FRAC)),
-        "camera_feature": section.get("camera_feature", DEFAULT_CAMERA_FEATURE),
-        "camera_thresholds": [float(x) for x in section.get("camera_thresholds", DEFAULT_CAMERA_THRESHOLDS)],
-        "camera_qc_output_dir": section.get("camera_qc_output_dir", DEFAULT_CAMERA_QC_DIR),
-        "camera_qc_log_filename": section.get("camera_qc_log_filename", DEFAULT_CAMERA_QC_LOG_FILENAME),
-        "camera_data_filename": section.get("camera_data_filename", DEFAULT_INPUT_DATA_FILENAME),
-        "camera_meta_filename": section.get("camera_meta_filename", DEFAULT_INPUT_META_FILENAME),
-        "camera_feat_filename": section.get("camera_feat_filename", DEFAULT_INPUT_FEAT_FILENAME),
-        "save_clean_meta_feat": bool(section.get("save_clean_meta_feat", DEFAULT_SAVE_CLEAN_META_FEAT)),
-        "save_problem_subset_csv": bool(section.get("save_problem_subset_csv", DEFAULT_SAVE_PROBLEM_SUBSET_CSV)),
-        "problem_subset_columns": list(section.get("problem_subset_columns", DEFAULT_PROBLEM_SUBSET_COLUMNS)),
-    }
-
-
-def _screen_overrides(config, screen):
-    return config.get("screens", {}).get(screen, {})
-
-
-def _effective_value(cli_value, key, screen_overrides, defaults):
-    if cli_value is not None:
-        return cli_value
-    if key in screen_overrides:
-        return screen_overrides[key]
-    return defaults[key]
-
-
-def get_screen_paths(screen, behavioural_root: Path, repo_root: Path, screen_overrides):
-    default_screen_root = behavioural_root / "raw_data" / screen
-
-    aux_root = screen_overrides.get("aux_root")
-    if aux_root is None:
-        aux_root = default_screen_root
-    else:
-        aux_root = resolve_repo_path(Path(aux_root), repo_root)
-
-    results_root = screen_overrides.get("results_root")
-    if results_root is None:
-        results_root = default_screen_root
-    else:
-        results_root = resolve_repo_path(Path(results_root), repo_root)
-
-    output_root = screen_overrides.get("output_root")
-    if output_root is None:
-        output_root = behavioural_root / "analysed_data" / "1_processing_and_qc" / screen
-    else:
-        output_root = resolve_repo_path(Path(output_root), repo_root)
+def get_screen_paths(screen, behavioural_root: Path):
+    screen_root = (behavioural_root / "raw_data" / screen).resolve()
+    output_root = (
+        behavioural_root
+        / "analysed_data"
+        / "1_processing_and_qc"
+        / screen
+    ).resolve()
 
     return ScreenPaths(
         screen=screen,
-        aux_root=Path(aux_root).resolve(),
-        results_root=Path(results_root).resolve(),
-        output_root=Path(output_root).resolve(),
+        aux_root=screen_root,
+        results_root=screen_root,
+        output_root=output_root,
     )
 
 
 def find_unique_file(directory: Path, pattern: str, description: str) -> Path:
     matches = sorted(directory.glob(pattern))
+
     if not matches:
         raise FileNotFoundError(
             f"No {description} found in {directory} matching {pattern!r}."
         )
+
     if len(matches) > 1:
         names = "\n".join(f"  - {path.name}" for path in matches)
         raise RuntimeError(
-            f"Multiple {description} files found in {directory}:\n{names}\n"
+            f"Multiple {description} files found in {directory}:\n"
+            f"{names}\n"
             "Remove old files or provide a more specific pattern."
         )
+
     return matches[0]
 
 
-def check_inputs(aux_root: Path, results_root: Path, metadata_file: str):
+def check_inputs(screen_root: Path, metadata_file: str):
     paths = {
-        "AuxiliaryFiles directory": aux_root,
-        "Results directory": results_root,
-        "metadata file": aux_root / metadata_file,
+        "screen input directory": screen_root,
+        "metadata file": screen_root / metadata_file,
     }
-    missing = [f"{label}: {path}" for label, path in paths.items() if not path.exists()]
+    missing = [
+        f"{label}: {path}"
+        for label, path in paths.items()
+        if not path.exists()
+    ]
+
     if missing:
         raise FileNotFoundError(
             "Required input files or directories are missing:\n"
@@ -436,7 +385,10 @@ def check_inputs(aux_root: Path, results_root: Path, metadata_file: str):
 def as_true_mask(series: pd.Series):
     if pd.api.types.is_bool_dtype(series):
         return series.fillna(False)
-    return series.astype(str).str.strip().str.lower().isin({"true", "1", "yes", "y", "t"})
+
+    return series.astype(str).str.strip().str.lower().isin(
+        {"true", "1", "yes", "y", "t"}
+    )
 
 
 def save_replicate_counts(meta: pd.DataFrame, output_root: Path):
@@ -445,12 +397,18 @@ def save_replicate_counts(meta: pd.DataFrame, output_root: Path):
         return
 
     well_code_counts = (
-        meta["well_code"].value_counts(ascending=True).rename_axis("well_code").reset_index(name="reps")
+        meta["well_code"]
+        .value_counts(ascending=True)
+        .rename_axis("well_code")
+        .reset_index(name="reps")
     )
     well_code_counts.to_csv(output_root / "well_code_counts.csv", index=False)
 
     replicate_counts = (
-        well_code_counts["reps"].value_counts().rename_axis("reps").reset_index(name="count")
+        well_code_counts["reps"]
+        .value_counts()
+        .rename_axis("reps")
+        .reset_index(name="count")
     )
     replicate_counts.to_csv(output_root / "replicate_counts.csv", index=False)
 
@@ -482,31 +440,141 @@ def add_day_labels(meta: pd.DataFrame):
     meta = meta.copy()
     dates = pd.to_numeric(meta["date_yyyymmdd"], errors="coerce")
     unique_dates = sorted(dates.dropna().unique())
-    day_numbers = {date: f"Day {number}" for number, date in enumerate(unique_dates, 1)}
+    day_numbers = {
+        date: f"Day {number}"
+        for number, date in enumerate(unique_dates, 1)
+    }
     meta["Day"] = dates.map(day_numbers).fillna("")
     return meta
 
 
+def _as_int_identifier(series: pd.Series, column_name: str) -> pd.Series:
+    numeric = pd.to_numeric(series, errors="coerce")
+    non_null_original = series.notna()
+    non_numeric = non_null_original & numeric.isna()
+
+    if non_numeric.any():
+        examples = series.loc[non_numeric].astype(str).head(5).tolist()
+        raise ValueError(
+            f"{column_name} contains non-numeric values, for example: {examples}"
+        )
+
+    non_integer = numeric.notna() & ((numeric % 1).abs() > 0)
+    if non_integer.any():
+        examples = numeric.loc[non_integer].head(5).tolist()
+        raise ValueError(
+            f"{column_name} contains non-integer values, for example: {examples}"
+        )
+
+    return numeric.astype("Int64")
+
+
+def _as_int_camera_serial(
+    series: pd.Series,
+    column_name: str = "camera_serial",
+) -> pd.Series:
+    return _as_int_identifier(series, column_name=column_name)
+
+
+def _as_int_well_code(
+    series: pd.Series,
+    column_name: str = "well_code",
+) -> pd.Series:
+    return _as_int_identifier(series, column_name=column_name)
+
+
+def _camera_key(series: pd.Series) -> pd.Series:
+    return _as_int_camera_serial(series).astype(str)
+
+
+def _build_process_settings(args):
+    return {
+        "features_pattern": args.features_pattern or DEFAULT_FEATURES_PATTERN,
+        "filenames_pattern": args.filenames_pattern or DEFAULT_FILENAMES_PATTERN,
+        "metadata_file": args.metadata_file or DEFAULT_METADATA_FILE,
+        "min_nskel_per_video": (
+            args.min_nskel_per_video
+            if args.min_nskel_per_video is not None
+            else DEFAULT_MIN_NSKEL_PER_VIDEO
+        ),
+        "max_missing_sample_frac": (
+            args.max_missing_sample_frac
+            if args.max_missing_sample_frac is not None
+            else DEFAULT_MAX_MISSING_SAMPLE_FRAC
+        ),
+        "max_missing_feature_frac": (
+            args.max_missing_feature_frac
+            if args.max_missing_feature_frac is not None
+            else DEFAULT_MAX_MISSING_FEATURE_FRAC
+        ),
+    }
+
+
+def _build_merge_settings(args):
+    return {
+        "annotation_filename": (
+            args.annotation_filename or DEFAULT_ANNOTATION_FILENAME
+        ),
+        "replicate_filename": (
+            args.replicate_filename or DEFAULT_REPLICATE_FILENAME
+        ),
+        "annotation_output": (
+            args.annotation_output or DEFAULT_ANNOTATION_OUTPUT
+        ),
+        "replicate_output": (
+            args.replicate_output or DEFAULT_REPLICATE_OUTPUT
+        ),
+        "merge_log_filename": DEFAULT_MERGE_LOG_FILENAME,
+    }
+
+
+def _build_camera_settings(args):
+    thresholds = (
+        args.thresholds
+        if args.thresholds is not None
+        else DEFAULT_CAMERA_THRESHOLDS
+    )
+
+    return {
+        "feature": args.feature or DEFAULT_CAMERA_FEATURE,
+        "thresholds": [float(value) for value in thresholds],
+        "camera_qc_log_filename": DEFAULT_CAMERA_QC_LOG_FILENAME,
+        "data_filename": args.data_filename or DEFAULT_INPUT_DATA_FILENAME,
+        "meta_filename": args.meta_filename or DEFAULT_INPUT_META_FILENAME,
+        "feat_filename": args.feat_filename or DEFAULT_INPUT_FEAT_FILENAME,
+        "save_clean_meta_feat": DEFAULT_SAVE_CLEAN_META_FEAT,
+        "save_problem_subset_csv": DEFAULT_SAVE_PROBLEM_SUBSET_CSV,
+        "problem_subset_columns": list(DEFAULT_PROBLEM_SUBSET_COLUMNS),
+    }
+
+
 def _process_screen(paths: ScreenPaths, settings):
-    check_inputs(paths.aux_root, paths.results_root, settings["metadata_file"])
+    check_inputs(paths.aux_root, settings["metadata_file"])
 
     features_path = find_unique_file(
-        paths.results_root, settings["features_pattern"], "features file"
+        paths.results_root,
+        settings["features_pattern"],
+        "features file",
     )
     filenames_path = find_unique_file(
-        paths.results_root, settings["filenames_pattern"], "filenames file"
+        paths.results_root,
+        settings["filenames_pattern"],
+        "filenames file",
     )
     metadata_path = paths.aux_root / settings["metadata_file"]
 
-    print(f"Auxiliary directory: {paths.aux_root}")
-    print(f"Results directory: {paths.results_root}")
+    print(f"Input directory: {paths.aux_root}")
     print(f"Output directory: {paths.output_root}")
     print(f"Features file: {features_path}")
     print(f"Filenames file: {filenames_path}")
     print(f"Metadata file: {metadata_path}")
 
     print("Reading Tierpsy metadata and features...")
-    feat, meta = read_hydra_metadata(features_path, filenames_path, metadata_path)
+    feat, meta = read_hydra_metadata(
+        features_path,
+        filenames_path,
+        metadata_path,
+    )
     print(f"Initial feature shape: {feat.shape}")
     print(f"Initial metadata shape: {meta.shape}")
 
@@ -518,7 +586,8 @@ def _process_screen(paths: ScreenPaths, settings):
     print(f"Aligned metadata shape: {meta2.shape}")
 
     print(
-        f"Removing wells with fewer than {settings['min_nskel_per_video']} skeletons..."
+        "Removing wells with fewer than "
+        f"{settings['min_nskel_per_video']} skeletons..."
     )
     before = feat2.shape[0]
     feat2, meta2 = filter_n_skeletons(
@@ -550,12 +619,15 @@ def _process_screen(paths: ScreenPaths, settings):
         feat2 = feat2.drop(index=bad_x)
 
     if feat2.shape[0] == 0:
-        raise ValueError(f"{paths.screen}: no samples remain before missing-value filtering.")
+        raise ValueError(
+            f"{paths.screen}: no samples remain before missing-value filtering."
+        )
 
     print(f"Data shape before missing-value filtering: feat={feat2.shape}, meta={meta2.shape}")
 
     print(
-        f"Filtering samples with more than {settings['max_missing_sample_frac']:.0%} missing values..."
+        "Filtering samples with more than "
+        f"{settings['max_missing_sample_frac']:.0%} missing values..."
     )
     before = feat2.shape[0]
     feat2_filter = filter_nan_inf(
@@ -571,7 +643,8 @@ def _process_screen(paths: ScreenPaths, settings):
     print(f"Shape after sample filtering: feat={feat2.shape}, meta={meta2.shape}")
 
     print(
-        f"Filtering features with more than {settings['max_missing_feature_frac']:.0%} missing values..."
+        "Filtering features with more than "
+        f"{settings['max_missing_feature_frac']:.0%} missing values..."
     )
     before = feat2.shape[1]
     feat_filter = filter_nan_inf(
@@ -613,6 +686,7 @@ def process_screen(paths: ScreenPaths, settings):
     with log_path.open("w", encoding="utf-8") as log_handle:
         tee = Tee(sys.stdout, log_handle)
         tee_err = Tee(sys.stderr, log_handle)
+
         with redirect_stdout(tee), redirect_stderr(tee_err):
             print(f"===== Processing {paths.screen} =====")
             _process_screen(paths, settings)
@@ -620,7 +694,12 @@ def process_screen(paths: ScreenPaths, settings):
     print(f"Processing log saved to: {log_path}")
 
 
-def find_input_files(analysed_root: Path, screens, annotation_filename: str, replicate_filename: str):
+def find_input_files(
+    analysed_root: Path,
+    screens,
+    annotation_filename: str,
+    replicate_filename: str,
+):
     paths = {}
     missing = []
 
@@ -654,6 +733,7 @@ def read_annotation_counts(input_paths):
         table = pd.read_csv(annotation_path)
         required = {"annotation", "count"}
         missing = required.difference(table.columns)
+
         if missing:
             raise ValueError(
                 f"{annotation_path} is missing required columns: {sorted(missing)}"
@@ -667,7 +747,9 @@ def read_annotation_counts(input_paths):
     for table in annotation_tables[1:]:
         merged = merged.merge(table, on="annotation", how="outer")
 
-    count_columns = [column for column in merged.columns if column.startswith("count_")]
+    count_columns = [
+        column for column in merged.columns if column.startswith("count_")
+    ]
     merged[count_columns] = merged[count_columns].fillna(0)
 
     percentage_columns = []
@@ -675,7 +757,9 @@ def read_annotation_counts(input_paths):
         count_column = f"count_{screen.lower()}"
         percentage_column = f"percentage_{screen.lower()}"
         total = merged[count_column].sum()
-        merged[percentage_column] = 0.0 if total == 0 else merged[count_column] / total
+        merged[percentage_column] = (
+            0.0 if total == 0 else merged[count_column] / total
+        )
         percentage_columns.append(percentage_column)
 
     return merged[["annotation", *percentage_columns]]
@@ -689,6 +773,7 @@ def read_replicate_counts(input_paths):
         table = pd.read_csv(replicate_path)
         required = {"reps", "count"}
         missing = required.difference(table.columns)
+
         if missing:
             raise ValueError(
                 f"{replicate_path} is missing required columns: {sorted(missing)}"
@@ -713,7 +798,10 @@ def merge_qc(
     replicate_output: str,
 ):
     input_paths = find_input_files(
-        analysed_root, screens, annotation_filename, replicate_filename
+        analysed_root,
+        screens,
+        annotation_filename,
+        replicate_filename,
     )
 
     print(f"Analysed-data directory: {analysed_root}")
@@ -739,39 +827,11 @@ def _threshold_tag(threshold: float) -> str:
     return f"{str(threshold).replace('.', 'p')}std"
 
 
-def _as_int_identifier(series: pd.Series, column_name: str) -> pd.Series:
-    numeric = pd.to_numeric(series, errors="coerce")
-    non_null_original = series.notna()
-    non_numeric = non_null_original & numeric.isna()
-    if non_numeric.any():
-        examples = series.loc[non_numeric].astype(str).head(5).tolist()
-        raise ValueError(
-            f"{column_name} contains non-numeric values, for example: {examples}"
-        )
-
-    non_integer = numeric.notna() & ((numeric % 1).abs() > 0)
-    if non_integer.any():
-        examples = numeric.loc[non_integer].head(5).tolist()
-        raise ValueError(
-            f"{column_name} contains non-integer values, for example: {examples}"
-        )
-
-    return numeric.astype("Int64")
-
-
-def _as_int_camera_serial(series: pd.Series, column_name: str = "camera_serial") -> pd.Series:
-    return _as_int_identifier(series, column_name=column_name)
-
-
-def _as_int_well_code(series: pd.Series, column_name: str = "well_code") -> pd.Series:
-    return _as_int_identifier(series, column_name=column_name)
-
-
-def _camera_key(series: pd.Series) -> pd.Series:
-    return _as_int_camera_serial(series).astype(str)
-
-
-def find_faulty_camera_serials(data: pd.DataFrame, feature: str, threshold: float) -> pd.DataFrame:
+def find_faulty_camera_serials(
+    data: pd.DataFrame,
+    feature: str,
+    threshold: float,
+) -> pd.DataFrame:
     if "camera_serial" not in data.columns:
         raise ValueError("'camera_serial' column is missing from input data.")
     if feature not in data.columns:
@@ -788,6 +848,7 @@ def find_faulty_camera_serials(data: pd.DataFrame, feature: str, threshold: floa
 
     median_per_camera = df.groupby("camera_serial", dropna=False)[feature].median()
     median_per_camera = median_per_camera.dropna()
+
     if median_per_camera.empty:
         raise ValueError("Unable to compute per-camera medians.")
 
@@ -803,7 +864,7 @@ def find_faulty_camera_serials(data: pd.DataFrame, feature: str, threshold: floa
     z_score = (median_per_camera - overall_median).abs() / stdev_mad
     mask = z_score > float(threshold)
 
-    faulty = (
+    return (
         pd.DataFrame(
             {
                 "camera_serial": z_score.index,
@@ -814,7 +875,6 @@ def find_faulty_camera_serials(data: pd.DataFrame, feature: str, threshold: floa
         .sort_values("z_score", ascending=False)
         .reset_index(drop=True)
     )
-    return faulty
 
 
 def split_clean_problem_datasets(
@@ -844,102 +904,35 @@ def split_clean_problem_datasets(
 
     if "well_code" in problem_data.columns:
         problem_data["well_code"] = _as_int_well_code(
-            problem_data["well_code"], column_name="problem_data well_code"
+            problem_data["well_code"],
+            column_name="problem_data well_code",
         )
     if "well_code" in clean_data.columns:
         clean_data["well_code"] = _as_int_well_code(
-            clean_data["well_code"], column_name="clean_data well_code"
+            clean_data["well_code"],
+            column_name="clean_data well_code",
         )
     if "well_code" in clean_meta2.columns:
         clean_meta2["well_code"] = _as_int_well_code(
-            clean_meta2["well_code"], column_name="clean_meta2 well_code"
+            clean_meta2["well_code"],
+            column_name="clean_meta2 well_code",
         )
 
     return problem_data, clean_data, clean_meta2, clean_feat2
 
 
-def _build_process_settings(args, defaults, screen_overrides):
-    return {
-        "features_pattern": _effective_value(
-            args.features_pattern, "features_pattern", screen_overrides, defaults
-        ),
-        "filenames_pattern": _effective_value(
-            args.filenames_pattern, "filenames_pattern", screen_overrides, defaults
-        ),
-        "metadata_file": _effective_value(
-            args.metadata_file, "metadata_file", screen_overrides, defaults
-        ),
-        "min_nskel_per_video": int(
-            _effective_value(
-                args.min_nskel_per_video,
-                "min_nskel_per_video",
-                screen_overrides,
-                defaults,
-            )
-        ),
-        "max_missing_sample_frac": float(
-            _effective_value(
-                args.max_missing_sample_frac,
-                "max_missing_sample_frac",
-                screen_overrides,
-                defaults,
-            )
-        ),
-        "max_missing_feature_frac": float(
-            _effective_value(
-                args.max_missing_feature_frac,
-                "max_missing_feature_frac",
-                screen_overrides,
-                defaults,
-            )
-        ),
-    }
-
-
-def _build_merge_settings(args, defaults):
-    return {
-        "annotation_filename": args.annotation_filename or defaults["annotation_filename"],
-        "replicate_filename": args.replicate_filename or defaults["replicate_filename"],
-        "annotation_output": args.annotation_output or defaults["annotation_output"],
-        "replicate_output": args.replicate_output or defaults["replicate_output"],
-        "merge_log_filename": defaults["merge_log_filename"],
-    }
-
-
-def _build_camera_settings(args, defaults, screen_overrides):
-    thresholds = args.thresholds
-    if thresholds is None:
-        thresholds = _effective_value(None, "camera_thresholds", screen_overrides, defaults)
-
-    return {
-        "feature": _effective_value(args.feature, "camera_feature", screen_overrides, defaults),
-        "thresholds": [float(x) for x in thresholds],
-        "camera_qc_output_dir": args.camera_qc_output_dir,
-        "camera_qc_log_filename": defaults["camera_qc_log_filename"],
-        "data_filename": args.data_filename or defaults["camera_data_filename"],
-        "meta_filename": args.meta_filename or defaults["camera_meta_filename"],
-        "feat_filename": args.feat_filename or defaults["camera_feat_filename"],
-        "save_clean_meta_feat": bool(defaults["save_clean_meta_feat"]),
-        "save_problem_subset_csv": bool(defaults["save_problem_subset_csv"]),
-        "problem_subset_columns": list(defaults["problem_subset_columns"]),
-    }
-
-
-def run_process(args, config, behavioural_root: Path, repo_root: Path):
+def run_process(args, behavioural_root: Path):
     screens = normalize_screens(args.screens)
-    defaults = _defaults_from_config(config)
+    settings = _build_process_settings(args)
 
     for screen in screens:
-        screen_overrides = _screen_overrides(config, screen)
-        paths = get_screen_paths(screen, behavioural_root, repo_root, screen_overrides)
-        settings = _build_process_settings(args, defaults, screen_overrides)
+        paths = get_screen_paths(screen, behavioural_root)
         process_screen(paths, settings)
 
 
-def run_merge(args, config, behavioural_root: Path):
+def run_merge(args, behavioural_root: Path):
     screens = normalize_screens(args.screens)
-    defaults = _defaults_from_config(config)
-    settings = _build_merge_settings(args, defaults)
+    settings = _build_merge_settings(args)
 
     analysed_root = (
         behavioural_root / "analysed_data" / "1_processing_and_qc"
@@ -950,6 +943,7 @@ def run_merge(args, config, behavioural_root: Path):
     with log_path.open("w", encoding="utf-8") as log_handle:
         tee = Tee(sys.stdout, log_handle)
         tee_err = Tee(sys.stderr, log_handle)
+
         with redirect_stdout(tee), redirect_stderr(tee_err):
             print("===== Merging behavioural-screen QC summaries =====")
             merge_qc(
@@ -961,49 +955,33 @@ def run_merge(args, config, behavioural_root: Path):
                 settings["replicate_output"],
             )
 
-    print(f"Processing log saved to: {log_path}")
+    print(f"Merge log saved to: {log_path}")
 
 
-def run_camera_qc(args, config, behavioural_root: Path, repo_root: Path):
+def run_camera_qc(args, behavioural_root: Path):
     screens = normalize_screens(args.screens)
-    defaults = _defaults_from_config(config)
+    settings = _build_camera_settings(args)
 
-    log_path = (
-        behavioural_root
-        / "analysed_data"
-        / "1_processing_and_qc"
-        / defaults["camera_qc_log_filename"]
-    )
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+    for screen in screens:
+        paths = get_screen_paths(screen, behavioural_root)
 
-    with log_path.open("w", encoding="utf-8") as log_handle:
-        tee = Tee(sys.stdout, log_handle)
-        tee_err = Tee(sys.stderr, log_handle)
-        
-        with redirect_stdout(tee), redirect_stderr(tee_err):
-            print("===== Camera QC: detect faulty cameras and export clean/problem datasets =====")
+        camera_qc_output = paths.output_root / DEFAULT_CAMERA_QC_DIRNAME
+        camera_qc_output.mkdir(parents=True, exist_ok=True)
+        log_path = camera_qc_output / settings["camera_qc_log_filename"]
 
-            for screen in screens:
-                screen_overrides = _screen_overrides(config, screen)
-                paths = get_screen_paths(
-                    screen,
-                    behavioural_root,
-                    repo_root,
-                    screen_overrides,
+        with log_path.open("w", encoding="utf-8") as log_handle:
+            tee = Tee(sys.stdout, log_handle)
+            tee_err = Tee(sys.stderr, log_handle)
+
+            with redirect_stdout(tee), redirect_stderr(tee_err):
+                print(
+                    "===== Camera QC: detect faulty cameras "
+                    "and export clean/problem datasets ====="
                 )
-                settings = _build_camera_settings(
-                    args,
-                    defaults,
-                    screen_overrides,
-                )
-
-                # Save camera-QC outputs separately for each screen.
-                camera_qc_output = paths.output_root / "camera_qc"
-                camera_qc_output.mkdir(parents=True, exist_ok=True)
-
-                print(f"\n----- {screen} -----")
+                print(f"Screen: {screen}")
                 print(f"Input analysed-data directory: {paths.output_root}")
                 print(f"Camera QC output directory: {camera_qc_output}")
+                print(f"Camera QC log: {log_path}")
                 print(f"Feature for detection: {settings['feature']}")
                 print(f"Thresholds: {settings['thresholds']}")
 
@@ -1012,7 +990,9 @@ def run_camera_qc(args, config, behavioural_root: Path, repo_root: Path):
                 feat_path = paths.output_root / settings["feat_filename"]
 
                 missing = [
-                    path for path in (data_path, meta_path, feat_path) if not path.exists()
+                    path
+                    for path in (data_path, meta_path, feat_path)
+                    if not path.exists()
                 ]
                 if missing:
                     details = "\n".join(f"  - {path}" for path in missing)
@@ -1028,37 +1008,68 @@ def run_camera_qc(args, config, behavioural_root: Path, repo_root: Path):
                     tag = _threshold_tag(threshold)
                     print(f"\n{screen} | threshold={threshold} ({tag})")
 
-                    faulty = find_faulty_camera_serials(data, settings["feature"], threshold)
-                    faulty["camera_serial"] = _as_int_camera_serial(
-                        faulty["camera_serial"], column_name="faulty camera_serial"
+                    faulty = find_faulty_camera_serials(
+                        data,
+                        settings["feature"],
+                        threshold,
                     )
-                    faulty_csv = camera_qc_output / f"{screen.lower()}_{tag}_faulty_cameras.csv"
+                    faulty["camera_serial"] = _as_int_camera_serial(
+                        faulty["camera_serial"],
+                        column_name="faulty camera_serial",
+                    )
+
+                    faulty_csv = (
+                        camera_qc_output
+                        / f"{screen.lower()}_{tag}_faulty_cameras.csv"
+                    )
                     faulty.to_csv(faulty_csv, index=False)
                     print(f"Faulty cameras found: {len(faulty)}")
                     print(f"Saved faulty camera table: {faulty_csv}")
 
                     if faulty.empty:
-                        print("No faulty cameras at this threshold; skipping clean/problem export.")
+                        print(
+                            "No faulty cameras at this threshold; "
+                            "skipping clean/problem export."
+                        )
                         continue
 
-                    problem_data, clean_data, clean_meta2, clean_feat2 = split_clean_problem_datasets(
-                        data,
-                        meta2,
-                        feat2,
-                        faulty["camera_serial"],
+                    problem_data, clean_data, clean_meta2, clean_feat2 = (
+                        split_clean_problem_datasets(
+                            data,
+                            meta2,
+                            feat2,
+                            faulty["camera_serial"],
+                        )
                     )
 
-                    problem_data_path = camera_qc_output / f"{screen.lower()}_{tag}_problem_data.pkl"
-                    clean_data_path = camera_qc_output / f"{screen.lower()}_{tag}_clean_data.pkl"
+                    problem_data_path = (
+                        camera_qc_output
+                        / f"{screen.lower()}_{tag}_problem_data.pkl"
+                    )
+                    clean_data_path = (
+                        camera_qc_output
+                        / f"{screen.lower()}_{tag}_clean_data.pkl"
+                    )
+
                     problem_data.to_pickle(problem_data_path)
                     clean_data.to_pickle(clean_data_path)
                     print(f"Saved problem data: {problem_data_path}")
                     print(f"Saved clean data: {clean_data_path}")
-                    print(f"Problem samples: {len(problem_data)} | Clean samples: {len(clean_data)}")
+                    print(
+                        f"Problem samples: {len(problem_data)} | "
+                        f"Clean samples: {len(clean_data)}"
+                    )
 
                     if settings["save_clean_meta_feat"]:
-                        clean_meta_path = camera_qc_output / f"{screen.lower()}_{tag}_clean_meta2.csv"
-                        clean_feat_path = camera_qc_output / f"{screen.lower()}_{tag}_clean_feat2.csv"
+                        clean_meta_path = (
+                            camera_qc_output
+                            / f"{screen.lower()}_{tag}_clean_meta2.csv"
+                        )
+                        clean_feat_path = (
+                            camera_qc_output
+                            / f"{screen.lower()}_{tag}_clean_feat2.csv"
+                        )
+
                         clean_meta2.to_csv(clean_meta_path, index=False)
                         clean_feat2.to_csv(clean_feat_path, index=False)
                         print(f"Saved clean metadata: {clean_meta_path}")
@@ -1066,34 +1077,44 @@ def run_camera_qc(args, config, behavioural_root: Path, repo_root: Path):
 
                     if settings["save_problem_subset_csv"]:
                         subset_cols = [
-                            col for col in settings["problem_subset_columns"]
+                            col
+                            for col in settings["problem_subset_columns"]
                             if col in problem_data.columns
                         ]
+
                         if subset_cols:
-                            subset_path = camera_qc_output / f"{screen.lower()}_{tag}_problem_subset.csv"
-                            problem_data.loc[:, subset_cols].to_csv(subset_path, index=False)
+                            subset_path = (
+                                camera_qc_output
+                                / f"{screen.lower()}_{tag}_problem_subset.csv"
+                            )
+                            problem_data.loc[:, subset_cols].to_csv(
+                                subset_path,
+                                index=False,
+                            )
                             print(f"Saved problem subset: {subset_path}")
                         else:
-                            print("Problem-subset CSV skipped: no configured columns found in data.")
+                            print(
+                                "Problem-subset CSV skipped: no configured "
+                                "columns found in data."
+                            )
 
-    print(f"Processing log saved to: {log_path}")
+                print(f"Camera QC completed for {screen}.")
+                print(f"Camera QC log saved to: {log_path}")
 
 
 def main():
     args = parse_args()
-    repo_root, behavioural_root = resolve_roots(args)
-    config_path = resolve_repo_path(args.config, repo_root).resolve()
-    config = load_config(config_path)
+    _, behavioural_root = resolve_roots(args)
 
     if args.command == "process":
-        run_process(args, config, behavioural_root, repo_root)
+        run_process(args, behavioural_root)
     elif args.command == "merge":
-        run_merge(args, config, behavioural_root)
+        run_merge(args, behavioural_root)
     elif args.command == "camera-qc":
-        run_camera_qc(args, config, behavioural_root, repo_root)
+        run_camera_qc(args, behavioural_root)
     elif args.command == "all":
-        run_process(args, config, behavioural_root, repo_root)
-        run_merge(args, config, behavioural_root)
+        run_process(args, behavioural_root)
+        run_merge(args, behavioural_root)
     else:
         raise RuntimeError(f"Unsupported command: {args.command}")
 

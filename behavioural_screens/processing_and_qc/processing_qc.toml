@@ -23,7 +23,6 @@ merge_log_filename = "merge_behavioural_screen_counts_log.txt"
 # Camera QC defaults
 camera_feature = "width_midbody_norm_10th_bluelight"
 camera_thresholds = [2, 3]
-camera_qc_output_dir = "analysed_data/1_processing_and_qc/camera_qc"
 camera_qc_log_filename = "camera_qc_log.txt"
 
 # Input files expected in each analysed_data/<SCREEN>/ directory
