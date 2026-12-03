@@ -80,7 +80,7 @@ DEFAULT_MAX_MISSING_FEATURE_FRAC = 0.2
 
 DEFAULT_CAMERA_FEATURE = "width_midbody_norm_10th_bluelight"
 DEFAULT_CAMERA_THRESHOLDS = [2.0, 3.0]
-DEFAULT_CAMERA_QC_DIR = "behavioural_screens/analysed_data/camera_qc"
+DEFAULT_CAMERA_QC_DIR = "analysed_data/1_processing_and_qc"
 DEFAULT_CAMERA_QC_LOG_FILENAME = "camera_qc_log.txt"
 DEFAULT_INPUT_DATA_FILENAME = "data.pkl"
 DEFAULT_INPUT_META_FILENAME = "meta2.csv"
@@ -154,10 +154,11 @@ def parse_args():
     )
     parser.add_argument(
         "--behavioural-screens-root",
+        dest="behavioural_screens_root",
         type=Path,
         default=None,
         help=(
-            "Directory containing raw_data and analysed_data. "
+            "Root directory containing raw_data and analysed_data. "
             "Relative paths are resolved from the repository root."
         ),
     )
@@ -327,9 +328,10 @@ def normalize_screens(screens):
     ordered_unique = []
     seen = set()
     for screen in screens:
-        key = screen.upper()
+        screen = str(screen).strip()
+        key = screen.casefold()
         if key not in seen:
-            ordered_unique.append(key)
+            ordered_unique.append(screen)
             seen.add(key)
     return ordered_unique
 
@@ -378,27 +380,27 @@ def get_screen_paths(screen, behavioural_root: Path, repo_root: Path, screen_ove
 
     aux_root = screen_overrides.get("aux_root")
     if aux_root is None:
-        aux_root = default_screen_root / "AuxiliaryFiles"
+        aux_root = default_screen_root
     else:
         aux_root = resolve_repo_path(Path(aux_root), repo_root)
 
     results_root = screen_overrides.get("results_root")
     if results_root is None:
-        results_root = default_screen_root / "Results"
+        results_root = default_screen_root
     else:
         results_root = resolve_repo_path(Path(results_root), repo_root)
 
     output_root = screen_overrides.get("output_root")
     if output_root is None:
-        output_root = behavioural_root / "analysed_data" / screen
+        output_root = behavioural_root / "analysed_data" / "1_processing_and_qc" / screen
     else:
         output_root = resolve_repo_path(Path(output_root), repo_root)
 
     return ScreenPaths(
         screen=screen,
-        aux_root=aux_root.resolve(),
-        results_root=results_root.resolve(),
-        output_root=output_root.resolve(),
+        aux_root=Path(aux_root).resolve(),
+        results_root=Path(results_root).resolve(),
+        output_root=Path(output_root).resolve(),
     )
 
 
@@ -939,7 +941,9 @@ def run_merge(args, config, behavioural_root: Path):
     defaults = _defaults_from_config(config)
     settings = _build_merge_settings(args, defaults)
 
-    analysed_root = (behavioural_root / "analysed_data").resolve()
+    analysed_root = (
+        behavioural_root / "analysed_data" / "1_processing_and_qc"
+    ).resolve()
     analysed_root.mkdir(parents=True, exist_ok=True)
     log_path = analysed_root / settings["merge_log_filename"]
 
@@ -964,28 +968,42 @@ def run_camera_qc(args, config, behavioural_root: Path, repo_root: Path):
     screens = normalize_screens(args.screens)
     defaults = _defaults_from_config(config)
 
-    camera_qc_output = args.camera_qc_output_dir
-    if camera_qc_output is None:
-        camera_qc_output = Path(defaults["camera_qc_output_dir"])
-    camera_qc_output = resolve_repo_path(Path(camera_qc_output), repo_root).resolve()
-    camera_qc_output.mkdir(parents=True, exist_ok=True)
-
-    log_path = camera_qc_output / defaults["camera_qc_log_filename"]
+    log_path = (
+        behavioural_root
+        / "analysed_data"
+        / "1_processing_and_qc"
+        / defaults["camera_qc_log_filename"]
+    )
+    log_path.parent.mkdir(parents=True, exist_ok=True)
 
     with log_path.open("w", encoding="utf-8") as log_handle:
         tee = Tee(sys.stdout, log_handle)
         tee_err = Tee(sys.stderr, log_handle)
+        
         with redirect_stdout(tee), redirect_stderr(tee_err):
             print("===== Camera QC: detect faulty cameras and export clean/problem datasets =====")
-            print(f"Camera QC output directory: {camera_qc_output}")
 
             for screen in screens:
                 screen_overrides = _screen_overrides(config, screen)
-                paths = get_screen_paths(screen, behavioural_root, repo_root, screen_overrides)
-                settings = _build_camera_settings(args, defaults, screen_overrides)
+                paths = get_screen_paths(
+                    screen,
+                    behavioural_root,
+                    repo_root,
+                    screen_overrides,
+                )
+                settings = _build_camera_settings(
+                    args,
+                    defaults,
+                    screen_overrides,
+                )
+
+                # Save camera-QC outputs separately for each screen.
+                camera_qc_output = paths.output_root / "camera_qc"
+                camera_qc_output.mkdir(parents=True, exist_ok=True)
 
                 print(f"\n----- {screen} -----")
                 print(f"Input analysed-data directory: {paths.output_root}")
+                print(f"Camera QC output directory: {camera_qc_output}")
                 print(f"Feature for detection: {settings['feature']}")
                 print(f"Thresholds: {settings['thresholds']}")
 
