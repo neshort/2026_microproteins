@@ -12,6 +12,12 @@ The script:
 6. Merges annotation and replicate-count summaries across screens.
 7. Detects potentially faulty cameras and exports clean/problem datasets.
 
+## Data availability:
+The behavioural screen input data are archived in the associated Zenodo project.
+Download the Zenodo archive and extract the `behavioural_screens/` directory. This directory should contain the raw input data used by the script.
+
+After downloading the data, provide the path to this `behavioural_screens/` directory with `--behavioural-screens-root` (see below).
+
 ## How to run:
 
 Run the script from the directory containing `process_and_qc.py`, or provide its path.
