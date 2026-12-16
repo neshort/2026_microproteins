@@ -28,12 +28,12 @@ from auxiliary_functions import get_feats
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen4/camera_qc/screen4_2std_clean_meta2.csv')
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen4/camera_qc/screen4_2std_clean_feat2.csv')
 
-#%% For selecting features
+#%% Tierpsy 48 feature set
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
 
-# Select well_codes with > 3 repeats
+# Select well_codes with >=3 repeats
 grouped = pd.DataFrame(meta2.groupby(['well_code']).size())
 grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]

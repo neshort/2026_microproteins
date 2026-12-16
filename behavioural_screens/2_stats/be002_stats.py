@@ -27,12 +27,12 @@ from tierpsytools.analysis.statistical_tests import univariate_tests
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_meta2.csv') # 1377, 60
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_feat2.csv') # 1377, 8769
 
-#%% For selecting features
+#%% Tierpsy 48 feature set
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
 
-# Select well_codes with > 3 repeats
+# Select well_codes with >=3 repeats
 grouped = pd.DataFrame(meta2.groupby(['well_code']).size())
 grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]

@@ -26,7 +26,7 @@ os.chdir(home)
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_meta2.csv') # 1377, 60
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_feat2.csv') # 1377, 8769
 
-#%% For selecting features
+#%% Tierpsy 48 feature set
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Selecting significant results from BE001
@@ -57,7 +57,7 @@ feat2_filtered_in.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural
 feat2_filtered_out.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_feat2_filtered_out.csv', index=False)
 #%% Statistics prep
 
-# Select well_codes with > 3 repeats
+# Select well_codes with >=3 repeats
 grouped = pd.DataFrame(meta2_filtered_in.groupby(['well_code']).size())
 grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]

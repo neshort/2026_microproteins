@@ -27,12 +27,12 @@ from tierpsytools.analysis.statistical_tests import univariate_tests
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen1/camera_qc/screen1_2std_clean_meta2.csv')
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen1/camera_qc/screen1_2std_clean_feat2.csv')
 
-#%% For selecting features
+#%% Tierpsy 48 feature set
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
 
-# Select well_codes with > 3 repeats
+# Select well_codes with >= 3 repeats
 grouped = pd.DataFrame(meta2.groupby(['well_code']).size())
 grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]
@@ -40,7 +40,7 @@ bacteria_strain = grouped[grouped[0]>=3]
 
 #%% Statistics method 1
 
-# Drop Lemo21 and empty and create list of remaining strains
+# Drop Lemo21 (control) and empty and create list of remaining strains
 bacteria_strain_ctrl_rm = bacteria_strain[~bacteria_strain['well_code'].isin([3000])]
 bacteria_strain_ctrl_rm = list(bacteria_strain_ctrl_rm['well_code'])
 
