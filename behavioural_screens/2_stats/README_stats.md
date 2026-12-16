@@ -11,7 +11,3 @@ The behavioural screen input data are archived in the associated Zenodo project.
 
 Run each stats script from this directory.
 
-
-## Next step:
-
-Visualise behavioural fingerprints as heatmaps.
