@@ -25,12 +25,11 @@ from tierpsytools.analysis.statistical_tests import univariate_tests
 from auxiliary_functions import get_feats
 
 #%% Import data
-meta2 = pd.read_csv(f'{home}/../../analysed_data/camera_qc/be008_2std_clean_meta2.csv')
-feat2 = pd.read_csv(f'{home}/../../analysed_data/camera_qc/be008_2std_clean_feat2.csv')
+meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen4/camera_qc/screen4_2std_clean_meta2.csv')
+feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen4/camera_qc/screen4_2std_clean_feat2.csv')
 
 #%% For selecting features
-tierpsy_48 = list(pd.read_csv(f'{home}/tierpsy_48.csv'))
-tierpsy_256 = list(pd.read_csv(f'{home}/tierpsy_256_all_stim.csv'))
+tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
 
@@ -82,8 +81,8 @@ wells_true = wells_true.reset_index()
 wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain':'n_feats'})
 
 # Save method 1 results
-wells_true.to_csv(f'{home}/../../analysed_data/BE008/stats/method1/wc4000_wells_true.csv', index=False)
-statistics.to_csv(f'{home}/../../analysed_data/BE008/stats/method1/wc4000_statistics_method1.csv', index=False)
+wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method1/wc4000_wells_true.csv', index=False)
+statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method1/wc4000_statistics_method1.csv', index=False)
 
 #%% Statistics method 2
 
@@ -102,8 +101,8 @@ F, pvals, reject = \
                                 multitest_correction='fdr_by',
                                 comparison_type= 'binary_each_dose')
 
-pvals.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4000_pvals_raw.csv') # REQUIRES index
-pd.to_pickle(pvals, f'{home}/../../analysed_data/BE008/stats/method2/wc4000_pvals.pkl')
+pvals.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4000_pvals_raw.csv') # REQUIRES index
+pd.to_pickle(pvals, f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4000_pvals.pkl')
 
 pvals_df_false = pd.DataFrame(pvals[pvals >= 0.05].count())
 pvals_df_false = pvals_df_false.sort_values(by=0,ascending=True)
@@ -115,17 +114,17 @@ pvals_df = pvals_df.sort_values(by=0,ascending=False)
 pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
-pvals_df.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4000_pvals_df.csv', index=False)
+pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4000_pvals_df.csv', index=False)
 
 #%% Get well IDs and merge resuls
-well_id = pd.read_csv(f'{home}/well_codes.csv')
+well_id = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/well_codes_be008.csv')
 #be008_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 #print(be001_stats_summary_m1['fam_id'].nunique())
 be008_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be008_stats_summary_m2['fam_id'].nunique())
 
 #be001_stats_summary_m1.to_csv(f'{home}/be001/wc3000/method1/be001_stats_summary_m1.csv', index = False)
-be008_stats_summary_m2.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4000_stats_summary_m2.csv', index = False)
+be008_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4000_stats_summary_m2.csv', index = False)
 
 
 #be001_stats_summary_m1_short = be001_stats_summary_m1[['well_code','n_feats','fam_id','shorthand']]
@@ -173,8 +172,8 @@ wells_true = wells_true.reset_index()
 wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain':'n_feats'})
 
 # Save method 1 results
-wells_true.to_csv(f'{home}/../../analysed_data/BE008/stats/method1/wc4001_wells_true.csv', index=False)
-statistics.to_csv(f'{home}/../../analysed_data/BE008/stats/method1/wc4001_statistics_method1.csv', index=False)
+wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method1/wc4001_wells_true.csv', index=False)
+statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method1/wc4001_statistics_method1.csv', index=False)
 
 #%% Statistics method 2
 
@@ -193,8 +192,8 @@ F, pvals, reject = \
                                 multitest_correction='fdr_by',
                                 comparison_type= 'binary_each_dose')
 
-pvals.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4001_pvals_raw.csv') # REQUIRES index
-pd.to_pickle(pvals, f'{home}/../../analysed_data/BE008/stats/method2/wc4001_pvals.pkl')
+pvals.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4001_pvals_raw.csv') # REQUIRES index
+pd.to_pickle(pvals, f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4001_pvals.pkl')
 
 pvals_df_false = pd.DataFrame(pvals[pvals >= 0.05].count())
 pvals_df_false = pvals_df_false.sort_values(by=0,ascending=True)
@@ -206,17 +205,16 @@ pvals_df = pvals_df.sort_values(by=0,ascending=False)
 pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
-pvals_df.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4001_pvals_df.csv', index=False)
+pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4001_pvals_df.csv', index=False)
 
 #%% Get well IDs and merge resuls
-well_id = pd.read_csv(f'{home}/well_codes.csv')
 #be008_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 #print(be001_stats_summary_m1['fam_id'].nunique())
 be008_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be008_stats_summary_m2['fam_id'].nunique())
 
 #be001_stats_summary_m1.to_csv(f'{home}/be001/wc3000/method1/be001_stats_summary_m1.csv', index = False)
-be008_stats_summary_m2.to_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4001_stats_summary_m2.csv', index = False)
+be008_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4001_stats_summary_m2.csv', index = False)
 
 
 #be001_stats_summary_m1_short = be001_stats_summary_m1[['well_code','n_feats','fam_id','shorthand']]
@@ -224,14 +222,14 @@ be008_stats_summary_m2_short = be008_stats_summary_m2[['well_code','n_feats','fa
 
 #%% Get significant features
 
-pvals_wc4000 = pd.read_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4000_pvals_raw.csv')
-save = f'{home}/../../analysed_data/BE008/stats/method2/feats_wc4000'
+pvals_wc4000 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4000_pvals_raw.csv')
+save = f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/feats_wc4000'
 strain_list = ['1000', '2000', '8000']
 get_feats(pvals_wc4000, strain_list, save)
 
 #%% Get significant features
 
-pvals_wc4001 = pd.read_csv(f'{home}/../../analysed_data/BE008/stats/method2/wc4001_pvals_raw.csv')
-save = f'{home}/../../analysed_data/BE008/stats/method2/feats_wc4001'
+pvals_wc4001 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/wc4001_pvals_raw.csv')
+save = f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen4/method2/feats_wc4001'
 strain_list = ['1001', '2001', '8001']
 get_feats(pvals_wc4001, strain_list, save)
