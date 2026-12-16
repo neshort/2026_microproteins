@@ -5,3 +5,6 @@
 *.log
 *.o*
 *.e*
+
+# Temp files
+__pycache__/
