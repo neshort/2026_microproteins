@@ -23,17 +23,15 @@ home = os.path.dirname(os.path.abspath(__file__))
 # Set the working directory to the script's directory
 os.chdir(home)
 #%% Import data
-meta2 = pd.read_csv('../3_rm_out_of_focus/be002_2std_clean_meta2.csv') # 1377, 60
-feat2 = pd.read_csv('../3_rm_out_of_focus/be002_2std_clean_feat2.csv') # 1377, 8769
+meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_meta2.csv') # 1377, 60
+feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_feat2.csv') # 1377, 8769
 
 #%% For selecting features
-tierpsy_16 = list(pd.read_csv(f'{home}/../2_processing_and_qc/Misc/Tierpsy_16.csv'))
-tierpsy_48 = list(pd.read_csv(f'{home}/../2_processing_and_qc/Misc/Tierpsy_48.csv'))
-tierpsy_256 = list(pd.read_csv(f'{home}/../2_processing_and_qc/Misc/tierpsy_256.csv'))
-tierpsy_4548 = list(pd.read_csv(f'{home}/../2_processing_and_qc/Misc/tierpsy_4548.csv'))
+tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Selecting significant results from BE001
-be001_results = pd.read_csv(f'{home}/be001/wc3000/method2/be001_stats_summary_m2.csv')
+be001_results = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen1/method2/be001_stats_summary_m2.csv')
+
 be001_well_codes = list(be001_results['well_code'])
 l_well_codes = be001_well_codes + [1000,2000,3000,4000]
 
@@ -48,22 +46,22 @@ meta2_filtered_out_well_codes = meta2_filtered_out[['well_code']]
 meta2_filtered_in_well_codes_unique = meta2_filtered_in[['well_code']].drop_duplicates()
 meta2_filtered_out_well_codes_unique = meta2_filtered_out[['well_code']].drop_duplicates()
 
-meta2_filtered_in.to_csv('be002_2std_clean_meta2_filtered_in.csv', index = False)
-meta2_filtered_out.to_csv('be002_2std_clean_meta2_filtered_out.csv', index = False)
+meta2_filtered_in.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_meta2_filtered_in.csv', index = False)
+meta2_filtered_out.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_meta2_filtered_out.csv', index = False)
 
 # Match feat2 rows to filtered meta2 using shared index
 feat2_filtered_in  = feat2.loc[meta2_filtered_in.index]
 feat2_filtered_out = feat2.loc[meta2_filtered_out.index]
 
-feat2_filtered_in.to_csv('be002_2std_clean_feat2_filtered_in.csv', index=False)
-feat2_filtered_out.to_csv('be002_2std_clean_feat2_filtered_out.csv', index=False)
+feat2_filtered_in.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_feat2_filtered_in.csv', index=False)
+feat2_filtered_out.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_feat2_filtered_out.csv', index=False)
 #%% Statistics prep
 
 # Select well_codes with > 3 repeats
 grouped = pd.DataFrame(meta2_filtered_in.groupby(['well_code']).size())
 grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]
-# 182/249 have 3 or more reps
+# 117/172 have 3 or more reps
 
 #%% Statistics method 1
 
@@ -108,8 +106,8 @@ wells_true = wells_true.reset_index()
 wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain':'n_feats'})
 
 # Save method 1 results
-wells_true.to_csv(f'{home}/be002/wc3000_filtered/method1/wells_true.csv', index=False)
-statistics.to_csv(f'{home}/be002/wc3000_filtered/method1/statistics_method1.csv', index=False)
+wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/wells_true.csv', index=False)
+statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/statistics_method1.csv', index=False)
 
 #%% Statistics method 2
 
@@ -128,8 +126,8 @@ F, pvals, reject = \
                                 multitest_correction='fdr_by',
                                 comparison_type= 'binary_each_dose')
 
-pvals.to_csv(f'{home}/be002/wc3000_filtered/method2/pvals_raw.csv') # REQUIRES index
-pd.to_pickle(pvals, f'{home}/be002/wc3000_filtered/method2/pvals.pkl')
+pvals.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals_raw.csv') # REQUIRES index
+pd.to_pickle(pvals, f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals.pkl')
 
 pvals_df_false = pd.DataFrame(pvals[pvals >= 0.05].count())
 pvals_df_false = pvals_df_false.sort_values(by=0,ascending=True)
@@ -141,17 +139,17 @@ pvals_df = pvals_df.sort_values(by=0,ascending=False)
 pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
-pvals_df.to_csv(f'{home}/be002/wc3000_filtered/method2/pvals_df.csv', index=False)
+pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals_df.csv', index=False)
 
 #%% Get well IDs and merge resuls
-well_id = pd.read_csv(f'{home}/n104_id.csv')
+well_id = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/n104_id.csv')
 be002_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m1['fam_id'].nunique())
 be002_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m2['fam_id'].nunique())
 
-be002_stats_summary_m1.to_csv(f'{home}/be002/wc3000_filtered/method1/be002_stats_summary_m1.csv', index = False)
-be002_stats_summary_m2.to_csv(f'{home}/be002/wc3000_filtered/method2/be002_stats_summary_m2.csv', index = False)
+be002_stats_summary_m1.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/be002_stats_summary_m1.csv', index = False)
+be002_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/be002_stats_summary_m2.csv', index = False)
 
 be002_stats_summary_m1_short = be002_stats_summary_m1[['well_code','n_feats','fam_id','shorthand']]
 be002_stats_summary_m2_short = be002_stats_summary_m2[['well_code','n_feats','fam_id','shorthand']]
@@ -167,7 +165,7 @@ output_text = f"Count of unique values in column 'well_code': {unique_wellcode_m
 output_text = output_text + f"Count of unique values in column 'fam_id': {unique_fam_id_m1}\n"
 
 # Save the result to a text file
-with open(f'{home}/be002/wc3000_filtered/method1/unique_counts_m1.txt', 'w') as file:
+with open(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/unique_counts_m1.txt', 'w') as file:
     file.write(output_text)
 
 print("Counts have been saved to 'unique_counts_m1.txt'.")
@@ -183,7 +181,7 @@ output_text = f"Count of unique values in column 'well_code': {unique_wellcode_m
 output_text = output_text + f"Count of unique values in column 'fam_id': {unique_fam_id_m2}\n"
 
 # Save the result to a text file
-with open(f'{home}/be002/wc3000_filtered/method2/unique_counts_m2.txt', 'w') as file:
+with open(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/unique_counts_m2.txt', 'w') as file:
     file.write(output_text)
 
 print("Counts have been saved to 'unique_counts_m2.txt'.")
@@ -218,7 +216,7 @@ n_feats_columns = [f'm1_n_feats_{i+1}' for i in range(max_n_feats)]
 ordered_columns = ['fam_id', 'shorthand'] + well_code_columns + n_feats_columns
 grouped = grouped[ordered_columns]
 
-grouped.to_csv(f'{home}/be002/wc3000_filtered/method1/be002_stats_summary_m1_short.csv', index = False)
+grouped.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/be002_stats_summary_m1_short.csv', index = False)
 
 print(grouped)
 
@@ -252,11 +250,11 @@ n_feats_columns = [f'm2_n_feats_{i+1}' for i in range(max_n_feats)]
 ordered_columns = ['fam_id', 'shorthand'] + well_code_columns + n_feats_columns
 grouped2 = grouped2[ordered_columns]
 
-grouped2.to_csv(f'{home}/be002/wc3000_filtered/method2/be002_stats_summary_m2_short.csv', index = False)
+grouped2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/be002_stats_summary_m2_short.csv', index = False)
 
 print(grouped2)
 
 #%% Merge summary dataframes
 
 be002_stats_plate2_wc3000_summary = grouped.merge(grouped2, on = 'fam_id', how = 'outer')
-be002_stats_plate2_wc3000_summary.to_csv(f'{home}/be002/wc3000_filtered/be002_stats_wc3000_filtered_summary.csv', index = False)
+be002_stats_plate2_wc3000_summary.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_stats_wc3000_filtered_summary.csv', index = False)
