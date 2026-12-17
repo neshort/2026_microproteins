@@ -4,14 +4,10 @@
 Created on Tue Aug 20 10:21:05 2024
 
 Script to identify well codes generating 1+ significant feature change in Screen 2 (BE002).
+Subset BE002 results only on well codes that had 1+ significant feature impacted in Screen 1 (BE001).
 
 @author: nes115
 """
-
-#%% Import requirements
-
-import pandas as pd
-from tierpsytools.analysis.statistical_tests import univariate_tests
 
 #%% Set working directory
 
@@ -22,20 +18,28 @@ home = os.path.dirname(os.path.abspath(__file__))
 
 # Set the working directory to the script's directory
 os.chdir(home)
+
+#%% Import requirements
+
+import pandas as pd
+from tierpsytools.analysis.statistical_tests import univariate_tests
+
 #%% Import data
+
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_meta2.csv') # 1377, 60
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_feat2.csv') # 1377, 8769
 
 #%% Tierpsy 48 feature set
+
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
-#%% Selecting significant results from BE001
+#%% Selecting significant results from Screen 1 (BE001)
+
 be001_results = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen1/method2/be001_stats_summary_m2.csv')
-
 be001_well_codes = list(be001_results['well_code'])
-l_well_codes = be001_well_codes + [1000,2000,3000,4000]
+l_well_codes = be001_well_codes + [1000,2000,3000,4000] # add controls from Screen 2
 
-#%% Selecting subset of be002 data (to account for new be001 filtering)
+#%% Selecting subset of BE002 data (to account for new BE001 filtering)
 
 meta2_filtered_in = meta2[meta2['well_code'].isin(l_well_codes)]
 meta2_filtered_out = meta2[~meta2['well_code'].isin(l_well_codes)]
@@ -55,6 +59,7 @@ feat2_filtered_out = feat2.loc[meta2_filtered_out.index]
 
 feat2_filtered_in.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_feat2_filtered_in.csv', index=False)
 feat2_filtered_out.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/be002_2std_clean_feat2_filtered_out.csv', index=False)
+
 #%% Statistics prep
 
 # Select well_codes with >=3 repeats
@@ -63,9 +68,9 @@ grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]
 # 117/172 have 3 or more reps
 
-#%% Statistics method 1
+#%% Statistics method 1 - which features from Tierpsy 48 feature set are significantly impacted?
 
-# Drop Lemo21 and empty and create list of remaining strains
+# Drop Lemo21 and create list of remaining strains
 bacteria_strain_ctrl_rm = bacteria_strain[~bacteria_strain['well_code'].isin([3000])]
 bacteria_strain_ctrl_rm = list(bacteria_strain_ctrl_rm['well_code'])
 
@@ -96,9 +101,9 @@ statistics = pd.concat(li, axis=0)
 statistics = statistics.sort_values(by='pvals')
 
 # Count number of significant & non-significant features
-statistics['reject'].value_counts() # 48 significant, 8640 non-significant
+statistics['reject'].value_counts() # 39 significant, 5529 non-significant
 statistics_true = statistics[statistics['reject'].isin([True])]
-print(statistics_true.nunique()) # 19 unique well codes have significant features
+print(statistics_true.nunique()) # 13 unique well codes have significant features
 
 # Get well_code + n_feats
 wells_true = (statistics_true['bacterial_strain'].value_counts())
@@ -109,11 +114,13 @@ wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain
 wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/wells_true.csv', index=False)
 statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/statistics_method1.csv', index=False)
 
-#%% Statistics method 2
+#%% Statistics method 2 - which features from total feature set are significantly impacted?
 
+# Select well_codes with >= 3 repeats
 bacteria_strain = grouped[grouped[0]>=3]
 bacteria_strain = list(bacteria_strain['well_code'])
 
+# Subset metadata and feature df on selected strains
 meta3 = meta2_filtered_in[meta2_filtered_in['well_code'].isin(bacteria_strain)]
 feat3 = feat2.loc[meta3.index]
 
@@ -129,7 +136,7 @@ F, pvals, reject = \
 pvals.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals_raw.csv') # REQUIRES index
 pd.to_pickle(pvals, f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals.pkl')
 
-pvals_df_false = pd.DataFrame(pvals[pvals >= 0.05].count())
+pvals_df_false = pd.DataFrame(pvals[pvals > 0.05].count())
 pvals_df_false = pvals_df_false.sort_values(by=0,ascending=True)
 pvals_df_false = pvals_df_false.reset_index()
 pvals_df_false['index'] = pvals_df_false['index'].astype(str) 
@@ -140,13 +147,20 @@ pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
 pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/pvals_df.csv', index=False)
+# 63 unique well codes had at least 1 significantly impacted feature
 
-#%% Get well IDs and merge resuls
+#%% Get well IDs and merge results
+
+# Retrieve fam_id corresponding to each well_code
 well_id = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/n104_id.csv')
+
 be002_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m1['fam_id'].nunique())
+# 10 unique fam_id had at least 1 significantly impacted feature (from Tierpsy 48 feature set)
+
 be002_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m2['fam_id'].nunique())
+# 44 unique fam_id had at least 1 significantly impacted feature (from all features)
 
 be002_stats_summary_m1.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method1/be002_stats_summary_m1.csv', index = False)
 be002_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2_filtered/method2/be002_stats_summary_m2.csv', index = False)
@@ -195,7 +209,7 @@ grouped = be002_stats_summary_m1_short.groupby('fam_id').agg({
     'shorthand': 'first'  # Choose any one value from shorthand, assuming they are same for a given fam_id
 }).reset_index()
 
-# Now, we'll create new columns for each entry in 'well_code' and 'n_feats'
+# Create new columns for each entry in 'well_code' and 'n_feats'
 # Calculate the maximum number of well_codes and n_feats to create that many columns
 max_well_codes = grouped['well_code'].apply(len).max()
 max_n_feats = grouped['n_feats'].apply(len).max()

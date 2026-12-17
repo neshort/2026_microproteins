@@ -24,10 +24,12 @@ import pandas as pd
 from tierpsytools.analysis.statistical_tests import univariate_tests
 
 #%% Import data
+
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_meta2.csv') # 1377, 60
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen2/camera_qc/screen2_2std_clean_feat2.csv') # 1377, 8769
 
 #%% Tierpsy 48 feature set
+
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
@@ -38,9 +40,9 @@ grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]
 # 182/249 have 3 or more reps
 
-#%% Statistics method 1
+#%% Statistics method 1 - which features from Tierpsy 48 feature set are significantly impacted?
 
-# Drop Lemo21 and empty and create list of remaining strains
+# Drop Lemo21 (control) and create list of remaining strains
 bacteria_strain_ctrl_rm = bacteria_strain[~bacteria_strain['well_code'].isin([3000])]
 bacteria_strain_ctrl_rm = list(bacteria_strain_ctrl_rm['well_code'])
 
@@ -84,11 +86,12 @@ wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain
 wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method1/wells_true.csv', index=False)
 statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method1/statistics_method1.csv', index=False)
 
-#%% Statistics method 2
+#%% Statistics method 2 - which features from total feature set are significantly impacted?
 
 # bacteria_strain = grouped[grouped[0]>=3]
 bacteria_strain = list(bacteria_strain['well_code'])
 
+# Subset metadata and feature df on selected strains
 meta3 = meta2[meta2['well_code'].isin(bacteria_strain)]
 feat3 = feat2.loc[meta3.index]
 
@@ -104,7 +107,7 @@ F, pvals, reject = \
 pvals.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method2/pvals_raw.csv') # REQUIRES index
 pd.to_pickle(pvals, f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method2/pvals.pkl')
 
-pvals_df_false = pd.DataFrame(pvals[pvals >= 0.05].count())
+pvals_df_false = pd.DataFrame(pvals[pvals > 0.05].count())
 pvals_df_false = pvals_df_false.sort_values(by=0,ascending=True)
 pvals_df_false = pvals_df_false.reset_index()
 pvals_df_false['index'] = pvals_df_false['index'].astype(str) 
@@ -115,13 +118,20 @@ pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
 pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method2/pvals_df.csv', index=False)
+# 99 unique well codes had at least 1 significantly impacted feature
 
-#%% Get well IDs and merge resuls
+#%% Get well IDs and merge results
+
+# Retrieve fam_id corresponding to each well_code
 well_id = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/n104_id.csv')
+
 be002_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m1['fam_id'].nunique())
+# 13 unique fam_id had at least 1 significantly impacted feature (from Tierpsy 48 feature set)
+
 be002_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be002_stats_summary_m2['fam_id'].nunique())
+# 59 unique fam_id had at least 1 significantly impacted feature (from all features)
 
 be002_stats_summary_m1.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method1/be002_stats_summary_m1.csv', index = False)
 be002_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen2/method2/be002_stats_summary_m2.csv', index = False)
@@ -132,8 +142,8 @@ be002_stats_summary_m2_short = be002_stats_summary_m2[['well_code','n_feats','fa
 #%% Save count of unique well codes and fam ids (method1)
 
 # Count unique well codes and fam ids
-unique_wellcode_m1 = be002_stats_summary_m1_short['well_code'].nunique()
-unique_fam_id_m1 = be002_stats_summary_m1_short['fam_id'].nunique()
+unique_wellcode_m1 = be002_stats_summary_m1_short['well_code'].nunique() # 19
+unique_fam_id_m1 = be002_stats_summary_m1_short['fam_id'].nunique() # 13
 
 # Prepare the text output
 output_text = f"Count of unique values in column 'well_code': {unique_wellcode_m1}\n"
@@ -148,8 +158,8 @@ print("Counts have been saved to 'unique_counts_m1.txt'.")
 #%% Save count of unique well codes and fam ids (method2)
 
 # Count unique well codes and fam ids
-unique_wellcode_m2 = be002_stats_summary_m2_short['well_code'].nunique()
-unique_fam_id_m2 = be002_stats_summary_m2_short['fam_id'].nunique()
+unique_wellcode_m2 = be002_stats_summary_m2_short['well_code'].nunique() # 99
+unique_fam_id_m2 = be002_stats_summary_m2_short['fam_id'].nunique() # 59
 
 # Prepare the text output
 output_text = f"Count of unique values in column 'well_code': {unique_wellcode_m2}\n"
