@@ -3,13 +3,10 @@
 """
 Created on Tue Aug 20 16:35:51 2024
 
+Script to identify well codes generating 1+ significant feature change in Screen 3 (BE007).
+
 @author: nes115
 """
-
-#%% Import requirements
-
-import pandas as pd
-from tierpsytools.analysis.statistical_tests import univariate_tests
 
 #%% Set working directory
 
@@ -21,11 +18,18 @@ home = os.path.dirname(os.path.abspath(__file__))
 # Set the working directory to the script's directory
 os.chdir(home)
 
+#%% Import requirements
+
+import pandas as pd
+from tierpsytools.analysis.statistical_tests import univariate_tests
+
 #%% Import data
+
 meta2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen3/camera_qc/screen3_2std_clean_meta2.csv') # 3393, 55
 feat2 = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/1_processing_and_qc/screen3/camera_qc/screen3_2std_clean_feat2.csv') # 3393, 8769
 
 #%% Tierpsy 48 feature set
+
 tierpsy_48 = list(pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/tierpsy_48.csv'))
 
 #%% Statistics prep
@@ -36,9 +40,9 @@ grouped = grouped.reset_index()
 bacteria_strain = grouped[grouped[0]>=3]
 # 57/57 have 3 or more reps
 
-#%% Statistics method 1
+#%% Statistics method 1 - which features from Tierpsy 48 feature set are significantly impacted?
 
-# Drop Lemo21 and empty and create list of remaining strains
+# Drop Lemo21 (control) and create list of remaining strains
 bacteria_strain_ctrl_rm = bacteria_strain[~bacteria_strain['well_code'].isin([13])]
 bacteria_strain_ctrl_rm = list(bacteria_strain_ctrl_rm['well_code'])
 
@@ -82,11 +86,12 @@ wells_true = wells_true.rename(columns = {'index':'well_code', 'bacterial_strain
 wells_true.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen3/method1/wells_true.csv', index=False)
 statistics.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen3/method1/statistics_method1.csv', index=False)
 
-#%% Statistics method 2
+#%% Statistics method 2 - which features from total feature set are significantly impacted?
 
 # bacteria_strain = grouped[grouped[0]>=3]
 bacteria_strain = list(bacteria_strain['well_code'])
 
+# Subset metadata and feature df on selected strains
 meta3 = meta2[meta2['well_code'].isin(bacteria_strain)]
 feat3 = feat2.loc[meta3.index]
 
@@ -113,13 +118,20 @@ pvals_df = pvals_df[pvals_df[0] >= 1]
 pvals_df = pvals_df.reset_index()
 pvals_df = pvals_df.rename(columns = {'index':'well_code',0:'n_feats'})
 pvals_df.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen3/method2/pvals_df.csv', index=False)
+# 53 unique well codes had at least 1 significantly impacted feature
 
-#%% Get well IDs and merge resuls
+#%% Get well IDs and merge results
+
+# Retrieve fam_id corresponding to each well_code
 well_id = pd.read_csv(f'{home}/../../../2026_microproteins_zenodo/figures/auxiliary_files/be007_wc.csv')
+
 be007_stats_summary_m1 = wells_true.merge(well_id, on = ['well_code'], how = 'left')
 print(be007_stats_summary_m1['fam_id'].nunique())
+# 15 unique fam_id had at least 1 significantly impacted feature (from Tierpsy 48 feature set)
+
 be007_stats_summary_m2 = pvals_df.merge(well_id, on = ['well_code'], how = 'left')
 print(be007_stats_summary_m2['fam_id'].nunique())
+# 29 unique fam_id had at least 1 significantly impacted feature (from all features)
 
 be007_stats_summary_m1.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen3/method1/be007_stats_summary_m1.csv', index = False)
 be007_stats_summary_m2.to_csv(f'{home}/../../../2026_microproteins_zenodo/behavioural_screens/analysed_data/2_stats/screen3/method2/be007_stats_summary_m2.csv', index = False)
